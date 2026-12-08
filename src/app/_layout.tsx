@@ -73,6 +73,7 @@ export default function RootLayout() {
         {/* Sign-in slides up like a sheet, and you can swipe it back down */}
         <Stack.Screen name="login" options={{ animation: "slide_from_bottom", animationDuration: 380 }} />
         <Stack.Screen name="library" options={{ animation: "fade", gestureEnabled: false }} />
+        <Stack.Screen name="reading" options={{ animation: "fade" }} />
         <Stack.Screen name="book/[id]" options={{ animation: "slide_from_right" }} />
       </Stack>
     </>

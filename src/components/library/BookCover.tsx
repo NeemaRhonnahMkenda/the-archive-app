@@ -6,7 +6,7 @@ import { Image } from "expo-image";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-export default function BookCover({ sources, title, author, compact = false }: { sources: string[]; title: string; author: string | null; compact?: boolean }) {
+export default function BookCover({ sources, title, author, compact = false, tiny = false }: { sources: string[]; title: string; author: string | null; compact?: boolean; tiny?: boolean }) {
   const [index, setIndex] = useState(0);
   const key = sources.join("|");
   useEffect(() => setIndex(0), [key]);
@@ -24,6 +24,15 @@ export default function BookCover({ sources, title, author, compact = false }: {
         onError={() => setIndex((i) => i + 1)}
         accessibilityLabel={`Cover of ${title}`}
       />
+    );
+  }
+
+  // Very small covers (thumbnails): no text, just the navy cover and its gold rule
+  if (tiny) {
+    return (
+      <View style={[StyleSheet.absoluteFill, styles.placeholder, { padding: 5, justifyContent: "flex-end" }]} accessibilityLabel={`Cover of ${title}`}>
+        <View style={[styles.rule, { width: 10 }]} />
+      </View>
     );
   }
 
