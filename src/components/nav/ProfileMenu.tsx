@@ -1,0 +1,205 @@
+// src/components/nav/ProfileMenu.tsx
+// The round profile button in the top bar. Tapping it opens a menu that slides in from the right:
+// who you're signed in as, every page in The Archive, and Sign out pinned to the bottom.
+//
+// Pages match the website's navbar. Set `ready: true` on a page once its screen exists in src/app.
+
+import { colors, fonts } from "@/constants/archive";
+import { supabase } from "@/lib/supabase";
+import { router, usePathname, type Href } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn, SlideInRight } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
+
+type Page = { href: string; label: string; hint: string; icon: string; ready: boolean };
+
+export const PAGES: Page[] = [
+  { href: "/library", label: "My Library", hint: "Every book you own", icon: "M4 19.5V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2.5zM4 19.5A2.5 2.5 0 016.5 22H19v-3", ready: true },
+  { href: "/reading", label: "Reading", hint: "How and what you read", icon: "M3 3v18h18M7 15l4-4 3 3 5-6", ready: false },
+  { href: "/wishlist", label: "Wishlist", hint: "Books you'd like next", icon: "M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z", ready: false },
+  { href: "/family", label: "Family", hint: "Shared shelves and readers", icon: "M17 20v-2a4 4 0 00-3-3.9M9 14a4 4 0 00-4 4v2M12 7a3 3 0 11-6 0 3 3 0 016 0zm6 1a2.5 2.5 0 11-5 0", ready: false },
+  { href: "/diary", label: "Diary", hint: "Your reading sessions", icon: "M8 2v3m8-3v3M4 8h16M5 5h14v15H5z", ready: false },
+  { href: "/profile", label: "Profile", hint: "Your account and settings", icon: "M20 21a8 8 0 00-16 0M16 7a4 4 0 11-8 0 4 4 0 018 0z", ready: false },
+];
+
+function Glyph({ d, color, size = 20 }: { d: string; color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d={d} stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+export default function ProfileMenu() {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+  const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user;
+      setEmail(user?.email ?? "");
+      const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+      setName(String(meta.full_name || meta.display_name || meta.name || ""));
+    });
+  }, []);
+
+  const display = name || email.split("@")[0] || "Reader";
+  const initial = (display.trim()[0] ?? "A").toUpperCase();
+
+  // A page counts as "here" for its own screens too (a book page sits under My Library)
+  const isHere = (href: string) => pathname === href || pathname.startsWith(`${href}/`) || (href === "/library" && pathname.startsWith("/book/"));
+
+  function go(page: Page) {
+    setOpen(false);
+    if (isHere(page.href) && pathname === page.href) return;
+    // navigate() goes back to the page if it's already open, instead of stacking a copy
+    setTimeout(() => router.navigate(page.href as Href), 180);
+  }
+
+  function confirmSignOut() {
+    Alert.alert("Sign out?", email ? `You're signed in as ${email}.` : undefined, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign out",
+        style: "destructive",
+        onPress: async () => {
+          setSigningOut(true);
+          const { error } = await supabase.auth.signOut();
+          setSigningOut(false);
+          if (error) Alert.alert("Sign out failed", "Check your connection and try again.");
+          else setOpen(false); // the app takes you to the landing page
+        },
+      },
+    ]);
+  }
+
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Open menu"
+        accessibilityHint="Move between pages or sign out"
+        style={({ pressed }) => [styles.avatar, pressed && { opacity: 0.7 }]}
+      >
+        <Text style={styles.avatarText}>{initial}</Text>
+      </Pressable>
+
+      <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)} statusBarTranslucent>
+        <Animated.View entering={FadeIn.duration(180)} style={styles.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel="Close menu" />
+
+          <Animated.View entering={SlideInRight.duration(260)} style={[styles.panel, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 16 }]}>
+            {/* Who you are */}
+            <View style={styles.head}>
+              <View style={[styles.avatar, styles.avatarLarge]}>
+                <Text style={[styles.avatarText, { fontSize: 20 }]}>{initial}</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {display}
+                </Text>
+                {!!email && (
+                  <Text style={styles.email} numberOfLines={1}>
+                    {email}
+                  </Text>
+                )}
+              </View>
+              <Pressable onPress={() => setOpen(false)} hitSlop={10} style={styles.close} accessibilityLabel="Close menu">
+                <Text style={styles.closeText}>×</Text>
+              </Pressable>
+            </View>
+
+            <Text style={styles.section}>Go to</Text>
+
+            {/* Pages */}
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }} showsVerticalScrollIndicator={false}>
+              {PAGES.map((page) => {
+                const here = isHere(page.href);
+                const tint = here ? colors.sageDark : page.ready ? colors.navy : colors.slate400;
+                return (
+                  <Pressable
+                    key={page.href}
+                    onPress={() => go(page)}
+                    disabled={!page.ready}
+                    style={({ pressed }) => [styles.item, here && styles.itemHere, pressed && { opacity: 0.7 }]}
+                    accessibilityRole="link"
+                    accessibilityState={{ selected: here, disabled: !page.ready }}
+                    accessibilityLabel={page.ready ? page.label : `${page.label}, coming soon`}
+                  >
+                    <View style={[styles.icon, here && { backgroundColor: "#fff" }]}>
+                      <Glyph d={page.icon} color={tint} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.label, { color: page.ready ? colors.navy : colors.slate400 }, here && { fontWeight: "700" }]}>{page.label}</Text>
+                      <Text style={styles.hint}>{page.hint}</Text>
+                    </View>
+                    {here ? <View style={styles.hereDot} /> : !page.ready ? <Text style={styles.soon}>Soon</Text> : <Text style={styles.chev}>›</Text>}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {/* Sign out, always at the bottom */}
+            <View style={styles.foot}>
+              <Pressable onPress={confirmSignOut} disabled={signingOut} style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.75 }]} accessibilityRole="button">
+                {signingOut ? <ActivityIndicator size="small" color="#a14e43" /> : <Glyph d="M15 17l5-5-5-5M20 12H9M12 21H5a2 2 0 01-2-2V5a2 2 0 012-2h7" color="#a14e43" size={18} />}
+                <Text style={styles.signOutText}>{signingOut ? "Signing out…" : "Sign out"}</Text>
+              </Pressable>
+              <Text style={styles.brand}>The Archive</Text>
+            </View>
+          </Animated.View>
+        </Animated.View>
+      </Modal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.sage, alignItems: "center", justifyContent: "center" },
+  avatarLarge: { width: 48, height: 48, borderRadius: 24 },
+  avatarText: { fontSize: 16, fontWeight: "700", color: colors.cream },
+
+  backdrop: { flex: 1, flexDirection: "row", justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.45)" },
+  panel: {
+    width: "84%",
+    maxWidth: 360,
+    height: "100%",
+    backgroundColor: colors.cream,
+    borderTopLeftRadius: 28,
+    borderBottomLeftRadius: 28,
+    paddingHorizontal: 16,
+    shadowColor: colors.navy,
+    shadowOpacity: 0.2,
+    shadowRadius: 30,
+    shadowOffset: { width: -10, height: 0 },
+    elevation: 16,
+  },
+  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: "rgba(15,23,42,0.07)" },
+  name: { fontFamily: fonts.serif, fontSize: 19, color: colors.navy },
+  email: { marginTop: 2, fontSize: 12, color: colors.slate500 },
+  close: { width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(15,23,42,0.05)", alignItems: "center", justifyContent: "center" },
+  closeText: { fontSize: 20, lineHeight: 22, color: colors.slate500 },
+
+  section: { marginTop: 18, marginBottom: 8, paddingHorizontal: 8, fontSize: 11, fontWeight: "600", letterSpacing: 2, textTransform: "uppercase", color: colors.slate400 },
+  item: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 18 },
+  itemHere: { backgroundColor: colors.sageSoft },
+  icon: { width: 40, height: 40, borderRadius: 14, backgroundColor: "rgba(15,23,42,0.04)", alignItems: "center", justifyContent: "center" },
+  label: { fontSize: 15, fontWeight: "500" },
+  hint: { marginTop: 1, fontSize: 12, color: colors.slate400 },
+  hereDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.sage, marginRight: 4 },
+  soon: { fontSize: 10, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase", color: colors.lilac, backgroundColor: colors.lilacSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden" },
+  chev: { fontSize: 22, color: colors.slate400, marginRight: 2 },
+
+  foot: { paddingTop: 14, borderTopWidth: 1, borderTopColor: "rgba(15,23,42,0.07)", gap: 12 },
+  signOut: { height: 50, borderRadius: 25, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "#fbefed", borderWidth: 1, borderColor: "rgba(161,78,67,0.15)" },
+  signOutText: { fontSize: 15, fontWeight: "600", color: "#a14e43" },
+  brand: { textAlign: "center", fontFamily: fonts.serif, fontSize: 13, color: colors.slate400 },
+});

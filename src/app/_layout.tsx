@@ -1,18 +1,80 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+// src/app/_layout.tsx
+// Loads the fonts, checks whether you're signed in, and sets the page transitions.
+// Signed in: the landing and sign-in pages send you to your library.
+// Signed out: library pages send you back to the landing page.
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import {
+  PlayfairDisplay_400Regular,
+  PlayfairDisplay_600SemiBold,
+  PlayfairDisplay_600SemiBold_Italic,
+  PlayfairDisplay_700Bold,
+  useFonts,
+} from "@expo-google-fonts/playfair-display";
+import type { Session } from "@supabase/supabase-js";
+import { Stack, router, useSegments } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+
+import { colors } from "@/constants/archive";
+import { supabase } from "@/lib/supabase";
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+// Pages anyone can see without signing in
+const PUBLIC_PAGES = new Set(["", "login"]);
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    PlayfairDisplay_400Regular,
+    PlayfairDisplay_600SemiBold,
+    PlayfairDisplay_600SemiBold_Italic,
+    PlayfairDisplay_700Bold,
+  });
+
+  // undefined = still checking, null = signed out
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const segments = useSegments();
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const ready = (fontsLoaded || !!fontError) && session !== undefined;
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  // Send you to the right place whenever your sign-in state or page changes
+  useEffect(() => {
+    if (!ready) return;
+    const page = (segments[0] as string | undefined) ?? "";
+    const isPublic = PUBLIC_PAGES.has(page);
+    if (session && isPublic) router.replace("/library");
+    else if (!session && !isPublic) router.replace("/");
+  }, [ready, session, segments]);
+
+  if (!ready) return null;
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.cream },
+          gestureEnabled: true,
+        }}
+      >
+        <Stack.Screen name="index" options={{ animation: "fade" }} />
+        {/* Sign-in slides up like a sheet, and you can swipe it back down */}
+        <Stack.Screen name="login" options={{ animation: "slide_from_bottom", animationDuration: 380 }} />
+        <Stack.Screen name="library" options={{ animation: "fade", gestureEnabled: false }} />
+        <Stack.Screen name="book/[id]" options={{ animation: "slide_from_right" }} />
+      </Stack>
+    </>
   );
 }
