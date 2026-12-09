@@ -75,6 +75,7 @@ export default function RootLayout() {
         <Stack.Screen name="login" options={{ animation: "slide_from_bottom", animationDuration: 380 }} />
         <Stack.Screen name="library" options={{ animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="reading" options={{ animation: "fade" }} />
+        <Stack.Screen name="wishlist" options={{ animation: "fade" }} />
         <Stack.Screen name="book/[id]" options={{ animation: "slide_from_right" }} />
       </Stack>
     </AddBookProvider>

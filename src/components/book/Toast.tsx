@@ -7,14 +7,14 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-export type ToastState = { type: "success" | "error"; message: string; key: number } | null;
+export type ToastState = { type: "success" | "error"; message: string; key: number; action?: { label: string; onPress: () => void } } | null;
 
 export default function Toast({ toast, onClose }: { toast: ToastState; onClose: () => void }) {
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(onClose, 3500);
+    const t = setTimeout(onClose, toast.action ? 6000 : 3500);
     return () => clearTimeout(t);
   }, [toast, onClose]);
 
@@ -35,6 +35,18 @@ export default function Toast({ toast, onClose }: { toast: ToastState; onClose: 
           <Text style={styles.badgeText}>{ok ? "✓" : "!"}</Text>
         </View>
         <Text style={[styles.message, { color: ok ? colors.sageDark : "#a14e43" }]}>{toast.message}</Text>
+        {toast.action && (
+          <Pressable
+            onPress={() => {
+              toast.action?.onPress();
+              onClose();
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+          >
+            <Text style={styles.action}>{toast.action.label}</Text>
+          </Pressable>
+        )}
         <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Dismiss notification">
           <Text style={styles.close}>×</Text>
         </Pressable>
@@ -64,5 +76,6 @@ const styles = StyleSheet.create({
   badge: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   badgeText: { color: "#fff", fontSize: 13, fontWeight: "700" },
   message: { flex: 1, fontSize: 14, fontWeight: "500", lineHeight: 19 },
+  action: { fontSize: 14, fontWeight: "700", color: colors.navy, textDecorationLine: "underline" },
   close: { fontSize: 22, color: colors.slate400, lineHeight: 24 },
 });
