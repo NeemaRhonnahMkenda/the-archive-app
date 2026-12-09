@@ -16,6 +16,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 
+import { AddBookProvider } from "@/components/add/AddBookSheet";
 import { colors } from "@/constants/archive";
 import { supabase } from "@/lib/supabase";
 
@@ -60,7 +61,7 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <>
+    <AddBookProvider>
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
@@ -76,6 +77,6 @@ export default function RootLayout() {
         <Stack.Screen name="reading" options={{ animation: "fade" }} />
         <Stack.Screen name="book/[id]" options={{ animation: "slide_from_right" }} />
       </Stack>
-    </>
+    </AddBookProvider>
   );
 }

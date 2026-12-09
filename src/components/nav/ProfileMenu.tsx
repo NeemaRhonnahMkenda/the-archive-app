@@ -4,6 +4,7 @@
 //
 // Pages match the website's navbar. Set `ready: true` on a page once its screen exists in src/app.
 
+import { BarcodeGlyph, useAddBook } from "@/components/add/AddBookSheet";
 import { colors, fonts } from "@/constants/archive";
 import { supabase } from "@/lib/supabase";
 import { router, usePathname, type Href } from "expo-router";
@@ -38,6 +39,7 @@ export default function ProfileMenu() {
   const [name, setName] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const pathname = usePathname();
+  const addBook = useAddBook();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -60,6 +62,12 @@ export default function ProfileMenu() {
     if (isHere(page.href) && pathname === page.href) return;
     // navigate() goes back to the page if it's already open, instead of stacking a copy
     setTimeout(() => router.navigate(page.href as Href), 180);
+  }
+
+  // Close the menu first: phones can't slide one sheet up while another is sliding away
+  function startAdding() {
+    setOpen(false);
+    setTimeout(() => addBook.open("scan"), 380);
   }
 
   function confirmSignOut() {
@@ -116,6 +124,18 @@ export default function ProfileMenu() {
                 <Text style={styles.closeText}>×</Text>
               </Pressable>
             </View>
+
+            {/* Add a book: the main action, so it sits above the pages */}
+            <Pressable onPress={startAdding} style={({ pressed }) => [styles.add, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityHint="Scan a barcode or type an ISBN">
+              <View style={styles.addIcon}>
+                <BarcodeGlyph color={colors.navy} size={20} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.addTitle}>Add a book</Text>
+                <Text style={styles.addHint}>Scan the barcode or type the ISBN</Text>
+              </View>
+              <Text style={[styles.chev, { color: colors.cream }]}>+</Text>
+            </Pressable>
 
             <Text style={styles.section}>Go to</Text>
 
@@ -188,6 +208,10 @@ const styles = StyleSheet.create({
   close: { width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(15,23,42,0.05)", alignItems: "center", justifyContent: "center" },
   closeText: { fontSize: 20, lineHeight: 22, color: colors.slate500 },
 
+  add: { marginTop: 16, flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 20, backgroundColor: colors.sage },
+  addIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
+  addTitle: { fontSize: 15.5, fontWeight: "700", color: "#fff" },
+  addHint: { marginTop: 1, fontSize: 12, color: "rgba(255,255,255,0.8)" },
   section: { marginTop: 18, marginBottom: 8, paddingHorizontal: 8, fontSize: 11, fontWeight: "600", letterSpacing: 2, textTransform: "uppercase", color: colors.slate400 },
   item: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 18 },
   itemHere: { backgroundColor: colors.sageSoft },

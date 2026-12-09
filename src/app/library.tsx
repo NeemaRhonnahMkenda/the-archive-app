@@ -17,9 +17,11 @@ import {
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
+import { BarcodeGlyph, useAddBook } from "@/components/add/AddBookSheet";
+import PendingBooksCard from "@/components/add/PendingBooksCard";
 import Glow from "@/components/Glow";
 import BookCard from "@/components/library/BookCard";
 import LibraryStatsCard from "@/components/library/LibraryStatsCard";
@@ -32,6 +34,7 @@ import {
   fetchFacets,
   normaliseStatus,
   onBookChange,
+  onLibraryChange,
   PAGE_SIZE,
   signCovers,
   SORT_OPTIONS,
@@ -84,6 +87,8 @@ export default function Library() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const addBook = useAddBook();
+  const insets = useSafeAreaInsets();
   const [error, setError] = useState("");
 
   const [searchInput, setSearchInput] = useState("");
@@ -161,6 +166,17 @@ export default function Library() {
     [userId, status, loadStats]
   );
 
+  // A book added from the "Add a book" sheet (here or from the menu): reload the first page and the numbers
+  useEffect(
+    () =>
+      onLibraryChange(() => {
+        if (!userId) return;
+        loadFirstPage(userId);
+        loadStats(userId);
+      }),
+    [userId, loadFirstPage, loadStats]
+  );
+
   async function loadMore() {
     if (!userId || loading || loadingMore || !hasMore) return;
     const id = requestId.current;
@@ -203,6 +219,24 @@ export default function Library() {
             My Library
           </Text>
           <Text style={styles.lead}>Every book you own, are reading, or want next.</Text>
+
+          {/* Add a book: scan the barcode or type the ISBN */}
+          <View style={styles.addRow}>
+            <Pressable onPress={() => addBook.open("scan")} style={({ pressed }) => [styles.addBtn, styles.addPrimary, pressed && { opacity: 0.85 }]} accessibilityRole="button">
+              <BarcodeGlyph color="#fff" />
+              <Text style={styles.addPrimaryText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                Scan barcode
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => addBook.open("type")} style={({ pressed }) => [styles.addBtn, styles.addOutline, pressed && { opacity: 0.75 }]} accessibilityRole="button">
+              <Text style={styles.addOutlineText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                Type ISBN
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Books saved for later while offline */}
+          <PendingBooksCard userId={userId} />
         </Animated.View>
 
         {stats && stats.total > 0 && (
@@ -267,7 +301,7 @@ export default function Library() {
         </View>
       </View>
     ),
-    [stats, searchInput, status, loading, filtered, books.length, hasMore, sortLabel]
+    [stats, searchInput, status, loading, filtered, books.length, hasMore, sortLabel, addBook, userId]
   );
 
   // ---------- Empty / loading / error ----------
@@ -315,7 +349,10 @@ export default function Library() {
     return (
       <View style={styles.empty}>
         <Text style={styles.emptyTitle}>Your shelves are empty</Text>
-        <Text style={styles.emptyText}>Books you add on The Archive website will appear here. Adding books from the app is coming soon.</Text>
+        <Text style={styles.emptyText}>Scan the barcode on the back of a book, or type its ISBN, and it&apos;ll appear here.</Text>
+        <Pressable onPress={() => addBook.open("scan")} style={[styles.emptyButton, { backgroundColor: colors.sage }]} accessibilityRole="button">
+          <Text style={[styles.emptyButtonText, { color: "#fff" }]}>Add your first book</Text>
+        </Pressable>
       </View>
     );
   }
@@ -358,6 +395,13 @@ export default function Library() {
         )}
       </SafeAreaView>
 
+      {/* Always-there shortcut while you scroll */}
+      <Pressable onPress={() => addBook.open("scan")} style={({ pressed }) => [styles.fab, { bottom: 24 + insets.bottom }, pressed && { transform: [{ scale: 0.95 }] }]} accessibilityRole="button" accessibilityLabel="Add a book">
+        <Text style={styles.fabPlus} maxFontSizeMultiplier={1}>
+          +
+        </Text>
+      </Pressable>
+
       <SortSheet open={sortOpen} value={sort} onChange={setSort} onClose={() => setSortOpen(false)} />
     </View>
   );
@@ -369,12 +413,34 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: SIDE, paddingVertical: 8 },
   wordmark: { fontFamily: fonts.serif, fontSize: 20, color: colors.navy },
 
-  list: { paddingHorizontal: SIDE, paddingBottom: 40, rowGap: 22 },
+  list: { paddingHorizontal: SIDE, paddingBottom: 110, rowGap: 22 },
   headerWrap: { paddingTop: 12, paddingBottom: 4 },
 
   eyebrow: { fontSize: 12, letterSpacing: 3, fontWeight: "600", color: colors.sage, marginBottom: 6 },
   title: { fontFamily: fonts.serif, fontSize: 38, lineHeight: 44, color: colors.navy },
   lead: { marginTop: 4, fontSize: 15, color: colors.slate600 },
+  addRow: { flexDirection: "row", gap: 10, marginTop: 16 },
+  addBtn: { minHeight: 46, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 23, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  addPrimary: { flex: 1.2, backgroundColor: colors.sage },
+  addPrimaryText: { color: "#fff", fontSize: 14.5, fontWeight: "600", flexShrink: 1 },
+  addOutline: { flex: 1, backgroundColor: colors.field, borderWidth: 1, borderColor: "rgba(15,23,42,0.12)" },
+  addOutlineText: { color: colors.navy, fontSize: 14.5, fontWeight: "600", flexShrink: 1 },
+  fab: {
+    position: "absolute",
+    right: 20,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: colors.navy,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: colors.navy,
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  fabPlus: { color: colors.cream, fontSize: 30, lineHeight: 32, marginTop: -2 },
 
   search: {
     marginTop: 20,

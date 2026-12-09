@@ -6,14 +6,14 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-    Pressable,
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    useWindowDimensions,
-    View,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -33,6 +33,7 @@ import TopAuthors from "@/components/reading/TopAuthors";
 import { ui } from "@/components/reading/ui";
 import ViewToggle, { type ShelfView } from "@/components/reading/ViewToggle";
 import { colors, fonts } from "@/constants/archive";
+import { onLibraryChange } from "@/lib/library";
 import { computeInsights, computeStats, loadShelfData, type SessionLite, type ShelfBook } from "@/lib/shelf";
 import { supabase } from "@/lib/supabase";
 
@@ -218,6 +219,9 @@ export default function ReadingPage() {
       if (userId) load(userId, true);
     }, [userId, load])
   );
+
+  // A book added from the menu while you're here
+  useEffect(() => onLibraryChange(() => userId && load(userId, true)), [userId, load]);
 
   async function refresh() {
     if (!userId) return;

@@ -308,3 +308,20 @@ export function onBookChange(listener: (patch: BookPatch) => void) {
 export function emitBookChange(patch: BookPatch) {
   bookListeners.forEach((listener) => listener(patch));
 }
+
+// ============================================================
+// Library changes (a book was added), so open pages can refresh
+// ============================================================
+
+const libraryListeners = new Set<() => void>();
+
+export function onLibraryChange(listener: () => void) {
+  libraryListeners.add(listener);
+  return () => {
+    libraryListeners.delete(listener);
+  };
+}
+
+export function emitLibraryChange() {
+  libraryListeners.forEach((listener) => listener());
+}
