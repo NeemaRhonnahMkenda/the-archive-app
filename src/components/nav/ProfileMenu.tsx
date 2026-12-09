@@ -21,7 +21,7 @@ export const PAGES: Page[] = [
   { href: "/reading", label: "Reading", hint: "How and what you read", icon: "M3 3v18h18M7 15l4-4 3 3 5-6", ready: true },
   { href: "/wishlist", label: "Wishlist", hint: "Books you'd like next", icon: "M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z", ready: true },
   { href: "/family", label: "Family", hint: "Shared shelves and readers", icon: "M17 20v-2a4 4 0 00-3-3.9M9 14a4 4 0 00-4 4v2M12 7a3 3 0 11-6 0 3 3 0 016 0zm6 1a2.5 2.5 0 11-5 0", ready: false },
-  { href: "/diary", label: "Diary", hint: "Your reading sessions", icon: "M8 2v3m8-3v3M4 8h16M5 5h14v15H5z", ready: false },
+  { href: "/diary", label: "Diary", hint: "Your reading sessions", icon: "M8 2v3m8-3v3M4 8h16M5 5h14v15H5z", ready: true },
   { href: "/profile", label: "Profile", hint: "Your account and settings", icon: "M20 21a8 8 0 00-16 0M16 7a4 4 0 11-8 0 4 4 0 018 0z", ready: false },
 ];
 
