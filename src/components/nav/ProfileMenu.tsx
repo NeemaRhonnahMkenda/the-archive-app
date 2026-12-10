@@ -5,7 +5,9 @@
 // Pages match the website's navbar. Set `ready: true` on a page once its screen exists in src/app.
 
 import { BarcodeGlyph, useAddBook } from "@/components/add/AddBookSheet";
+import UserAvatar from "@/components/profile/UserAvatar";
 import { colors, fonts } from "@/constants/archive";
+import { onProfileChange } from "@/lib/profile";
 import { supabase } from "@/lib/supabase";
 import { router, usePathname, type Href } from "expo-router";
 import { useEffect, useState } from "react";
@@ -22,7 +24,7 @@ export const PAGES: Page[] = [
   { href: "/wishlist", label: "Wishlist", hint: "Books you'd like next", icon: "M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z", ready: true },
   { href: "/family", label: "Family", hint: "Shared shelves and readers", icon: "M17 20v-2a4 4 0 00-3-3.9M9 14a4 4 0 00-4 4v2M12 7a3 3 0 11-6 0 3 3 0 016 0zm6 1a2.5 2.5 0 11-5 0", ready: true },
   { href: "/diary", label: "Diary", hint: "Your reading sessions", icon: "M8 2v3m8-3v3M4 8h16M5 5h14v15H5z", ready: true },
-  { href: "/profile", label: "Profile", hint: "Your account and settings", icon: "M20 21a8 8 0 00-16 0M16 7a4 4 0 11-8 0 4 4 0 018 0z", ready: false },
+  { href: "/profile", label: "Profile", hint: "Your account and settings", icon: "M20 21a8 8 0 00-16 0M16 7a4 4 0 11-8 0 4 4 0 018 0z", ready: true },
 ];
 
 function Glyph({ d, color, size = 20 }: { d: string; color: string; size?: number }) {
@@ -37,22 +39,40 @@ export default function ProfileMenu() {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [username, setUsername] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const pathname = usePathname();
   const addBook = useAddBook();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    let active = true;
+    supabase.auth.getSession().then(async ({ data }) => {
       const user = data.session?.user;
-      setEmail(user?.email ?? "");
-      const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+      if (!active || !user) return;
+      setEmail(user.email ?? "");
+      const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
       setName(String(meta.full_name || meta.display_name || meta.name || ""));
+      // Your picture and username from your profile (none yet is fine)
+      const { data: profile } = await supabase.from("profiles").select("username, avatar_url").eq("id", user.id).maybeSingle();
+      if (!active || !profile) return;
+      setUsername((profile as { username: string | null }).username);
+      setAvatarUrl((profile as { avatar_url: string | null }).avatar_url);
     });
+    // Updates straight away when you change them on the Profile page
+    const off = onProfileChange((p) => {
+      if ("username" in p) setUsername(p.username ?? null);
+      if ("avatar_url" in p) setAvatarUrl(p.avatar_url ?? null);
+    });
+    return () => {
+      active = false;
+      off();
+    };
   }, []);
 
-  const display = name || email.split("@")[0] || "Reader";
-  const initial = (display.trim()[0] ?? "A").toUpperCase();
+  const display = username ? `@${username}` : name || email.split("@")[0] || "Reader";
+  const avatarLabel = username || name || email || "A";
 
   // A page counts as "here" for its own screens too (a book page sits under My Library)
   const isHere = (href: string) => pathname === href || pathname.startsWith(`${href}/`) || (href === "/library" && pathname.startsWith("/book/"));
@@ -93,11 +113,11 @@ export default function ProfileMenu() {
         onPress={() => setOpen(true)}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel="Open menu"
+        accessibilityLabel={`Open menu, signed in as ${display}`}
         accessibilityHint="Move between pages or sign out"
-        style={({ pressed }) => [styles.avatar, pressed && { opacity: 0.7 }]}
+        style={({ pressed }) => [styles.avatarBtn, pressed && { opacity: 0.7 }]}
       >
-        <Text style={styles.avatarText}>{initial}</Text>
+        <UserAvatar url={avatarUrl} label={avatarLabel} size={38} background={colors.sage} />
       </Pressable>
 
       <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)} statusBarTranslucent>
@@ -107,9 +127,13 @@ export default function ProfileMenu() {
           <Animated.View entering={SlideInRight.duration(260)} style={[styles.panel, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 16 }]}>
             {/* Who you are */}
             <View style={styles.head}>
-              <View style={[styles.avatar, styles.avatarLarge]}>
-                <Text style={[styles.avatarText, { fontSize: 20 }]}>{initial}</Text>
-              </View>
+              <Pressable
+                onPress={() => go(PAGES[PAGES.length - 1])}
+                accessibilityRole="link"
+                accessibilityLabel="Open your profile"
+              >
+                <UserAvatar url={avatarUrl} label={avatarLabel} size={48} background={colors.sage} />
+              </Pressable>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.name} numberOfLines={1}>
                   {display}
@@ -183,9 +207,7 @@ export default function ProfileMenu() {
 }
 
 const styles = StyleSheet.create({
-  avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.sage, alignItems: "center", justifyContent: "center" },
-  avatarLarge: { width: 48, height: 48, borderRadius: 24 },
-  avatarText: { fontSize: 16, fontWeight: "700", color: colors.cream },
+  avatarBtn: { borderRadius: 21, padding: 2, borderWidth: 1.5, borderColor: "rgba(122,148,124,0.45)" },
 
   backdrop: { flex: 1, flexDirection: "row", justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.45)" },
   panel: {
