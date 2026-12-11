@@ -13,15 +13,16 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "android": {
-        "buildType": "apk"
-      },
-      "channel": "preview"
+      "channel": "preview",
+      "android": { "buildType": "apk" },
+      "env": {
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
+      }
     },
     "production": {
       "environment": "production",
-      "autoIncrement": true,
-      "channel": "production"
+      "channel": "production",
+      "autoIncrement": true
     }
   },
   "submit": {
