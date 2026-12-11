@@ -1,15 +1,26 @@
 // src/components/book/Toast.tsx
 // A short message at the top of the screen that fades away by itself.
 
-import { colors } from "@/constants/archive";
+import { bg, colors, tc, themedStyles } from "@/constants/archive";
 import { useEffect } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-export type ToastState = { type: "success" | "error"; message: string; key: number; action?: { label: string; onPress: () => void } } | null;
+export type ToastState = {
+  type: "success" | "error";
+  message: string;
+  key: number;
+  action?: { label: string; onPress: () => void };
+} | null;
 
-export default function Toast({ toast, onClose }: { toast: ToastState; onClose: () => void }) {
+export default function Toast({
+  toast,
+  onClose,
+}: {
+  toast: ToastState;
+  onClose: () => void;
+}) {
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -31,10 +42,22 @@ export default function Toast({ toast, onClose }: { toast: ToastState; onClose: 
       accessibilityRole="alert"
     >
       <View style={[styles.card, ok ? styles.ok : styles.err]}>
-        <View style={[styles.badge, { backgroundColor: ok ? colors.sage : "#c0675b" }]}>
+        <View
+          style={[
+            styles.badge,
+            { backgroundColor: bg(ok ? colors.sage : "#c0675b") },
+          ]}
+        >
           <Text style={styles.badgeText}>{ok ? "✓" : "!"}</Text>
         </View>
-        <Text style={[styles.message, { color: ok ? colors.sageDark : "#a14e43" }]}>{toast.message}</Text>
+        <Text
+          style={[
+            styles.message,
+            { color: tc(ok ? colors.sageDark : "#a14e43") },
+          ]}
+        >
+          {toast.message}
+        </Text>
         {toast.action && (
           <Pressable
             onPress={() => {
@@ -47,7 +70,11 @@ export default function Toast({ toast, onClose }: { toast: ToastState; onClose: 
             <Text style={styles.action}>{toast.action.label}</Text>
           </Pressable>
         )}
-        <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Dismiss notification">
+        <Pressable
+          onPress={onClose}
+          hitSlop={10}
+          accessibilityLabel="Dismiss notification"
+        >
           <Text style={styles.close}>×</Text>
         </Pressable>
       </View>
@@ -55,7 +82,7 @@ export default function Toast({ toast, onClose }: { toast: ToastState; onClose: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: { position: "absolute", left: 16, right: 16, zIndex: 50 },
   card: {
     flexDirection: "row",
@@ -73,9 +100,20 @@ const styles = StyleSheet.create({
   },
   ok: { backgroundColor: "#fff", borderColor: "rgba(122,148,124,0.25)" },
   err: { backgroundColor: "#fbefed", borderColor: "rgba(239,68,68,0.2)" },
-  badge: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  badge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   badgeText: { color: "#fff", fontSize: 13, fontWeight: "700" },
   message: { flex: 1, fontSize: 14, fontWeight: "500", lineHeight: 19 },
-  action: { fontSize: 14, fontWeight: "700", color: colors.navy, textDecorationLine: "underline" },
+  action: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.navy,
+    textDecorationLine: "underline",
+  },
   close: { fontSize: 22, color: colors.slate400, lineHeight: 24 },
-});
+}));

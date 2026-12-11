@@ -10,14 +10,16 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { BarcodeGlyph, useAddBook } from "@/components/add/AddBookSheet";
@@ -27,7 +29,7 @@ import BookCard from "@/components/library/BookCard";
 import LibraryStatsCard from "@/components/library/LibraryStatsCard";
 import SortSheet from "@/components/library/SortSheet";
 import ProfileMenu from "@/components/nav/ProfileMenu";
-import { colors, fonts } from "@/constants/archive";
+import { bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import {
   computeStats,
   fetchBooksPage,
@@ -57,15 +59,32 @@ const GAP = 14; // space between covers
 function SearchIcon() {
   return (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Circle cx={11} cy={11} r={7} stroke={colors.slate400} strokeWidth={2} />
-      <Path d="m20 20-3.5-3.5" stroke={colors.slate400} strokeWidth={2} strokeLinecap="round" />
+      <Circle
+        cx={11}
+        cy={11}
+        r={7}
+        stroke={tc(colors.slate400)}
+        strokeWidth={2}
+      />
+      <Path
+        d="m20 20-3.5-3.5"
+        stroke={tc(colors.slate400)}
+        strokeWidth={2}
+        strokeLinecap="round"
+      />
     </Svg>
   );
 }
 function SortIcon() {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3" stroke={colors.navy} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      <Path
+        d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"
+        stroke={tc(colors.navy)}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }
@@ -77,7 +96,9 @@ function SortIcon() {
 export default function Library() {
   const { width } = useWindowDimensions();
   const columns = width >= 900 ? 6 : width >= 600 ? 4 : 3;
-  const cardWidth = Math.floor((width - SIDE * 2 - GAP * (columns - 1)) / columns);
+  const cardWidth = Math.floor(
+    (width - SIDE * 2 - GAP * (columns - 1)) / columns,
+  );
 
   const [userId, setUserId] = useState<string | null>(null);
 
@@ -125,7 +146,13 @@ export default function Library() {
       const id = ++requestId.current;
       setError("");
       try {
-        const page = await fetchBooksPage({ userId: uid, search, status, sort, from: 0 });
+        const page = await fetchBooksPage({
+          userId: uid,
+          search,
+          status,
+          sort,
+          from: 0,
+        });
         await signCovers(page);
         if (id !== requestId.current) return;
         setBooks(page);
@@ -133,12 +160,14 @@ export default function Library() {
       } catch (err) {
         if (id !== requestId.current) return;
         console.warn("Library load failed:", (err as Error).message);
-        setError("Your library couldn't be loaded. Check your connection and try again.");
+        setError(
+          "Your library couldn't be loaded. Check your connection and try again.",
+        );
       } finally {
         if (id === requestId.current) setLoading(false);
       }
     },
-    [search, status, sort]
+    [search, status, sort],
   );
 
   // First load, and whenever search, shelf or sort changes
@@ -159,11 +188,17 @@ export default function Library() {
         setBooks((current) =>
           current
             .map((b) => (b.id === patch.id ? { ...b, ...patch } : b))
-            .filter((b) => b.id !== patch.id || status === "all" || !patch.status || normaliseStatus(patch.status) === status)
+            .filter(
+              (b) =>
+                b.id !== patch.id ||
+                status === "all" ||
+                !patch.status ||
+                normaliseStatus(patch.status) === status,
+            ),
         );
         if (userId) loadStats(userId);
       }),
-    [userId, status, loadStats]
+    [userId, status, loadStats],
   );
 
   // A book added from the "Add a book" sheet (here or from the menu): reload the first page and the numbers
@@ -174,7 +209,7 @@ export default function Library() {
         loadFirstPage(userId);
         loadStats(userId);
       }),
-    [userId, loadFirstPage, loadStats]
+    [userId, loadFirstPage, loadStats],
   );
 
   async function loadMore() {
@@ -182,10 +217,19 @@ export default function Library() {
     const id = requestId.current;
     setLoadingMore(true);
     try {
-      const page = await fetchBooksPage({ userId, search, status, sort, from: books.length });
+      const page = await fetchBooksPage({
+        userId,
+        search,
+        status,
+        sort,
+        from: books.length,
+      });
       await signCovers(page);
       if (id !== requestId.current) return;
-      setBooks((current) => [...current, ...page.filter((b) => !current.some((c) => c.id === b.id))]);
+      setBooks((current) => [
+        ...current,
+        ...page.filter((b) => !current.some((c) => c.id === b.id)),
+      ]);
       setHasMore(page.length === PAGE_SIZE);
     } catch (err) {
       console.warn("Loading more failed:", (err as Error).message);
@@ -200,7 +244,6 @@ export default function Library() {
     await Promise.all([loadFirstPage(userId), loadStats(userId)]);
     setRefreshing(false);
   }
-
 
   const openBook = useCallback((book: Book) => {
     router.push({ pathname: "/book/[id]", params: { id: book.id } });
@@ -218,18 +261,44 @@ export default function Library() {
           <Text style={styles.title} accessibilityRole="header">
             My Library
           </Text>
-          <Text style={styles.lead}>Every book you own, are reading, or want next.</Text>
+          <Text style={styles.lead}>
+            Every book you own, are reading, or want next.
+          </Text>
 
           {/* Add a book: scan the barcode or type the ISBN */}
           <View style={styles.addRow}>
-            <Pressable onPress={() => addBook.open("scan")} style={({ pressed }) => [styles.addBtn, styles.addPrimary, pressed && { opacity: 0.85 }]} accessibilityRole="button">
-              <BarcodeGlyph color="#fff" />
-              <Text style={styles.addPrimaryText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            <Pressable
+              onPress={() => addBook.open("scan")}
+              style={({ pressed }) => [
+                styles.addBtn,
+                styles.addPrimary,
+                pressed && { opacity: 0.85 },
+              ]}
+              accessibilityRole="button"
+            >
+              <BarcodeGlyph color={tc("#fff")} />
+              <Text
+                style={styles.addPrimaryText}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
                 Scan barcode
               </Text>
             </Pressable>
-            <Pressable onPress={() => addBook.open("type")} style={({ pressed }) => [styles.addBtn, styles.addOutline, pressed && { opacity: 0.75 }]} accessibilityRole="button">
-              <Text style={styles.addOutlineText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            <Pressable
+              onPress={() => addBook.open("type")}
+              style={({ pressed }) => [
+                styles.addBtn,
+                styles.addOutline,
+                pressed && { opacity: 0.75 },
+              ]}
+              accessibilityRole="button"
+            >
+              <Text
+                style={styles.addOutlineText}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
                 Type ISBN
               </Text>
             </Pressable>
@@ -240,7 +309,10 @@ export default function Library() {
         </Animated.View>
 
         {stats && stats.total > 0 && (
-          <Animated.View entering={FadeInDown.delay(100).duration(450)} style={{ marginTop: 20 }}>
+          <Animated.View
+            entering={FadeInDown.delay(100).duration(450)}
+            style={{ marginTop: 20 }}
+          >
             <LibraryStatsCard stats={stats} />
           </Animated.View>
         )}
@@ -252,23 +324,32 @@ export default function Library() {
             value={searchInput}
             onChangeText={setSearchInput}
             placeholder="Search title or author"
-            placeholderTextColor={colors.slate400}
+            placeholderTextColor={tc(colors.slate400)}
             style={styles.searchInput}
             returnKeyType="search"
             autoCorrect={false}
             clearButtonMode="while-editing"
-            selectionColor={colors.sage}
-            cursorColor={colors.sage}
+            selectionColor={tc(colors.sage)}
+            cursorColor={tc(colors.sage)}
           />
           {!!searchInput && (
-            <Pressable onPress={() => setSearchInput("")} hitSlop={10} accessibilityLabel="Clear search">
+            <Pressable
+              onPress={() => setSearchInput("")}
+              hitSlop={10}
+              accessibilityLabel="Clear search"
+            >
               <Text style={styles.clear}>✕</Text>
             </Pressable>
           )}
         </View>
 
         {/* Shelves + sort */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ marginHorizontal: -SIDE }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+          style={{ marginHorizontal: -SIDE }}
+        >
           {(["all", ...STATUS_ORDER] as StatusFilter[]).map((s) => {
             const active = status === s;
             const count = s === "all" ? stats?.total : stats?.counts[s];
@@ -280,8 +361,21 @@ export default function Library() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                {s !== "all" && <View style={[styles.chipDot, { backgroundColor: active ? colors.cream : STATUS_META[s].dot }]} />}
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                {s !== "all" && (
+                  <View
+                    style={[
+                      styles.chipDot,
+                      {
+                        backgroundColor: bg(
+                          active ? colors.cream : STATUS_META[s].dot,
+                        ),
+                      },
+                    ]}
+                  />
+                )}
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                >
                   {s === "all" ? "All books" : STATUS_META[s].short}
                   {count != null ? `  ${count}` : ""}
                 </Text>
@@ -292,16 +386,38 @@ export default function Library() {
 
         <View style={styles.resultRow}>
           <Text style={styles.resultText}>
-            {loading ? "Loading…" : filtered ? `${books.length}${hasMore ? "+" : ""} ${books.length === 1 ? "match" : "matches"}` : `Showing ${sortLabel.toLowerCase()}`}
+            {loading
+              ? "Loading…"
+              : filtered
+                ? `${books.length}${hasMore ? "+" : ""} ${books.length === 1 ? "match" : "matches"}`
+                : `Showing ${sortLabel.toLowerCase()}`}
           </Text>
-          <Pressable onPress={() => setSortOpen(true)} style={({ pressed }) => [styles.sortButton, pressed && { opacity: 0.7 }]} accessibilityRole="button">
+          <Pressable
+            onPress={() => setSortOpen(true)}
+            style={({ pressed }) => [
+              styles.sortButton,
+              pressed && { opacity: 0.7 },
+            ]}
+            accessibilityRole="button"
+          >
             <SortIcon />
             <Text style={styles.sortText}>{sortLabel}</Text>
           </Pressable>
         </View>
       </View>
     ),
-    [stats, searchInput, status, loading, filtered, books.length, hasMore, sortLabel, addBook, userId]
+    [
+      stats,
+      searchInput,
+      status,
+      loading,
+      filtered,
+      books.length,
+      hasMore,
+      sortLabel,
+      addBook,
+      userId,
+    ],
   );
 
   // ---------- Empty / loading / error ----------
@@ -333,7 +449,11 @@ export default function Library() {
       return (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>Nothing matches</Text>
-          <Text style={styles.emptyText}>{search ? `No books match "${search}"${status !== "all" ? " on this shelf" : ""}.` : "No books on this shelf yet."}</Text>
+          <Text style={styles.emptyText}>
+            {search
+              ? `No books match "${search}"${status !== "all" ? " on this shelf" : ""}.`
+              : "No books on this shelf yet."}
+          </Text>
           <Pressable
             onPress={() => {
               setSearchInput("");
@@ -349,9 +469,18 @@ export default function Library() {
     return (
       <View style={styles.empty}>
         <Text style={styles.emptyTitle}>Your shelves are empty</Text>
-        <Text style={styles.emptyText}>Scan the barcode on the back of a book, or type its ISBN, and it&apos;ll appear here.</Text>
-        <Pressable onPress={() => addBook.open("scan")} style={[styles.emptyButton, { backgroundColor: colors.sage }]} accessibilityRole="button">
-          <Text style={[styles.emptyButtonText, { color: "#fff" }]}>Add your first book</Text>
+        <Text style={styles.emptyText}>
+          Scan the barcode on the back of a book, or type its ISBN, and
+          it&apos;ll appear here.
+        </Text>
+        <Pressable
+          onPress={() => addBook.open("scan")}
+          style={[styles.emptyButton, { backgroundColor: bg(colors.sage) }]}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.emptyButtonText, { color: tc("#fff") }]}>
+            Add your first book
+          </Text>
         </Pressable>
       </View>
     );
@@ -372,15 +501,33 @@ export default function Library() {
           data={loading && !books.length ? [] : books}
           keyExtractor={(b) => b.id}
           numColumns={columns}
-          renderItem={({ item }) => <BookCard book={item} width={cardWidth} onPress={openBook} />}
+          renderItem={({ item }) => (
+            <BookCard book={item} width={cardWidth} onPress={openBook} />
+          )}
           columnWrapperStyle={{ gap: GAP }}
           contentContainerStyle={styles.list}
           ListHeaderComponent={header}
           ListEmptyComponent={renderEmpty()}
-          ListFooterComponent={loadingMore ? <ActivityIndicator style={{ marginVertical: 24 }} color={colors.sage} /> : <View style={{ height: 24 }} />}
+          ListFooterComponent={
+            loadingMore ? (
+              <ActivityIndicator
+                style={{ marginVertical: 24 }}
+                color={tc(colors.sage)}
+              />
+            ) : (
+              <View style={{ height: 24 }} />
+            )
+          }
           onEndReached={loadMore}
           onEndReachedThreshold={0.6}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.sage} colors={[colors.sage]} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={tc(colors.sage)}
+              colors={[bg(colors.sage)]}
+            />
+          }
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
@@ -389,42 +536,101 @@ export default function Library() {
         />
 
         {loading && books.length > 0 && (
-          <Animated.View entering={FadeIn} style={styles.updating} pointerEvents="none">
-            <ActivityIndicator size="small" color={colors.sage} />
+          <Animated.View
+            entering={FadeIn}
+            style={styles.updating}
+            pointerEvents="none"
+          >
+            <ActivityIndicator size="small" color={tc(colors.sage)} />
           </Animated.View>
         )}
       </SafeAreaView>
 
       {/* Always-there shortcut while you scroll */}
-      <Pressable onPress={() => addBook.open("scan")} style={({ pressed }) => [styles.fab, { bottom: 24 + insets.bottom }, pressed && { transform: [{ scale: 0.95 }] }]} accessibilityRole="button" accessibilityLabel="Add a book">
+      <Pressable
+        onPress={() => addBook.open("scan")}
+        style={({ pressed }) => [
+          styles.fab,
+          { bottom: 24 + insets.bottom },
+          pressed && { transform: [{ scale: 0.95 }] },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="Add a book"
+      >
         <Text style={styles.fabPlus} maxFontSizeMultiplier={1}>
           +
         </Text>
       </Pressable>
 
-      <SortSheet open={sortOpen} value={sort} onChange={setSort} onClose={() => setSortOpen(false)} />
+      <SortSheet
+        open={sortOpen}
+        value={sort}
+        onChange={setSort}
+        onClose={() => setSortOpen(false)}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.cream },
 
-  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: SIDE, paddingVertical: 8 },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: SIDE,
+    paddingVertical: 8,
+  },
   wordmark: { fontFamily: fonts.serif, fontSize: 20, color: colors.navy },
 
   list: { paddingHorizontal: SIDE, paddingBottom: 110, rowGap: 22 },
   headerWrap: { paddingTop: 12, paddingBottom: 4 },
 
-  eyebrow: { fontSize: 12, letterSpacing: 3, fontWeight: "600", color: colors.sage, marginBottom: 6 },
-  title: { fontFamily: fonts.serif, fontSize: 38, lineHeight: 44, color: colors.navy },
+  eyebrow: {
+    fontSize: 12,
+    letterSpacing: 3,
+    fontWeight: "600",
+    color: colors.sage,
+    marginBottom: 6,
+  },
+  title: {
+    fontFamily: fonts.serif,
+    fontSize: 38,
+    lineHeight: 44,
+    color: colors.navy,
+  },
   lead: { marginTop: 4, fontSize: 15, color: colors.slate600 },
   addRow: { flexDirection: "row", gap: 10, marginTop: 16 },
-  addBtn: { minHeight: 46, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 23, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  addBtn: {
+    minHeight: 46,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 23,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
   addPrimary: { flex: 1.2, backgroundColor: colors.sage },
-  addPrimaryText: { color: "#fff", fontSize: 14.5, fontWeight: "600", flexShrink: 1 },
-  addOutline: { flex: 1, backgroundColor: colors.field, borderWidth: 1, borderColor: "rgba(15,23,42,0.12)" },
-  addOutlineText: { color: colors.navy, fontSize: 14.5, fontWeight: "600", flexShrink: 1 },
+  addPrimaryText: {
+    color: "#fff",
+    fontSize: 14.5,
+    fontWeight: "600",
+    flexShrink: 1,
+  },
+  addOutline: {
+    flex: 1,
+    backgroundColor: colors.field,
+    borderWidth: 1,
+    borderColor: "rgba(15,23,42,0.12)",
+  },
+  addOutlineText: {
+    color: colors.navy,
+    fontSize: 14.5,
+    fontWeight: "600",
+    flexShrink: 1,
+  },
   fab: {
     position: "absolute",
     right: 20,
@@ -454,7 +660,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(15,23,42,0.08)",
   },
-  searchInput: { flex: 1, minHeight: 46, paddingVertical: 0, fontSize: 16, color: colors.navy, includeFontPadding: false },
+  searchInput: {
+    flex: 1,
+    minHeight: 46,
+    paddingVertical: 0,
+    fontSize: 16,
+    color: colors.navy,
+    includeFontPadding: false,
+  },
   clear: { fontSize: 14, color: colors.slate400, paddingHorizontal: 4 },
 
   chips: { gap: 8, paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 2 },
@@ -474,20 +687,73 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 13, fontWeight: "500", color: colors.slate600 },
   chipTextActive: { color: colors.cream, fontWeight: "600" },
 
-  resultRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 16, marginBottom: 4 },
+  resultRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 16,
+    marginBottom: 4,
+  },
   resultText: { fontSize: 13, color: colors.slate500 },
-  sortButton: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 999, backgroundColor: "rgba(15,23,42,0.05)" },
+  sortButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    height: 34,
+    borderRadius: 999,
+    backgroundColor: "rgba(15,23,42,0.05)",
+  },
   sortText: { fontSize: 13, fontWeight: "600", color: colors.navy },
 
   skeletonGrid: { flexDirection: "row", flexWrap: "wrap", rowGap: 22 },
-  skeletonCover: { aspectRatio: 2 / 3, borderRadius: 8, backgroundColor: "rgba(15,23,42,0.07)" },
-  skeletonLine: { height: 10, borderRadius: 5, backgroundColor: "rgba(15,23,42,0.07)", marginTop: 9 },
+  skeletonCover: {
+    aspectRatio: 2 / 3,
+    borderRadius: 8,
+    backgroundColor: "rgba(15,23,42,0.07)",
+  },
+  skeletonLine: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "rgba(15,23,42,0.07)",
+    marginTop: 9,
+  },
 
-  empty: { alignItems: "center", paddingVertical: 48, paddingHorizontal: 12, gap: 10 },
+  empty: {
+    alignItems: "center",
+    paddingVertical: 48,
+    paddingHorizontal: 12,
+    gap: 10,
+  },
   emptyTitle: { fontFamily: fonts.serif, fontSize: 24, color: colors.navy },
-  emptyText: { fontSize: 15, lineHeight: 22, color: colors.slate500, textAlign: "center", maxWidth: 320 },
-  emptyButton: { marginTop: 8, paddingHorizontal: 20, height: 44, borderRadius: 999, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" },
+  emptyText: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.slate500,
+    textAlign: "center",
+    maxWidth: 320,
+  },
+  emptyButton: {
+    marginTop: 8,
+    paddingHorizontal: 20,
+    height: 44,
+    borderRadius: 999,
+    backgroundColor: colors.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   emptyButtonText: { fontSize: 14, fontWeight: "600", color: colors.cream },
 
-  updating: { position: "absolute", top: 70, alignSelf: "center", backgroundColor: "#fff", borderRadius: 999, padding: 8, elevation: 3, shadowColor: colors.navy, shadowOpacity: 0.1, shadowRadius: 8 },
-});
+  updating: {
+    position: "absolute",
+    top: 70,
+    alignSelf: "center",
+    backgroundColor: "#fff",
+    borderRadius: 999,
+    padding: 8,
+    elevation: 3,
+    shadowColor: colors.navy,
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+  },
+}));

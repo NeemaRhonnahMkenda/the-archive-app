@@ -2,14 +2,27 @@
 // Create, copy, share, replace or turn off your wishlist link (same as the website).
 // Links open the read-only wishlist page on the website, so people don't need the app.
 
-import { colors, fonts } from "@/constants/archive";
-import { loadShare, rotateShare, setShareEnabled, shareUrlFor, type ShareRow } from "@/lib/wishlist";
+import { colors, fonts, tc, themedStyles } from "@/constants/archive";
+import { showAlert } from "@/lib/dialog";
+import {
+  loadShare,
+  rotateShare,
+  setShareEnabled,
+  shareUrlFor,
+  type ShareRow,
+} from "@/lib/wishlist";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Share, Text, View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 
-export default function ShareWishlistCard({ userId, itemCount }: { userId: string | null; itemCount: number }) {
+export default function ShareWishlistCard({
+  userId,
+  itemCount,
+}: {
+  userId: string | null;
+  itemCount: number;
+}) {
   const [share, setShare] = useState<ShareRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
@@ -50,10 +63,14 @@ export default function ShareWishlistCard({ userId, itemCount }: { userId: strin
       }
     };
     if (!replace) return go();
-    Alert.alert("Make a new link?", "Anyone with the old link won't be able to open it any more.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Make new link", style: "destructive", onPress: go },
-    ]);
+    showAlert(
+      "Make a new link?",
+      "Anyone with the old link won't be able to open it any more.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Make new link", style: "destructive", onPress: go },
+      ],
+    );
   }
 
   async function toggle(enabled: boolean) {
@@ -79,7 +96,11 @@ export default function ShareWishlistCard({ userId, itemCount }: { userId: strin
   async function shareLink() {
     if (!url) return;
     try {
-      await Share.share({ title: "My book wishlist", message: `Here are the books I'd love to read: ${url}`, url });
+      await Share.share({
+        title: "My book wishlist",
+        message: `Here are the books I'd love to read: ${url}`,
+        url,
+      });
     } catch {
       // closed the share sheet
     }
@@ -90,13 +111,30 @@ export default function ShareWishlistCard({ userId, itemCount }: { userId: strin
       <View style={styles.head}>
         <View style={styles.icon}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-            <Rect x={3} y={8} width={18} height={4} rx={1} stroke={colors.navy} strokeWidth={1.7} />
-            <Path d="M12 8v13M5 12v9h14v-9M12 8c-1.5-3-5-3.5-5-1.5S10 8 12 8zM12 8c1.5-3 5-3.5 5-1.5S14 8 12 8z" stroke={colors.navy} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+            <Rect
+              x={3}
+              y={8}
+              width={18}
+              height={4}
+              rx={1}
+              stroke={tc(colors.navy)}
+              strokeWidth={1.7}
+            />
+            <Path
+              d="M12 8v13M5 12v9h14v-9M12 8c-1.5-3-5-3.5-5-1.5S10 8 12 8zM12 8c1.5-3 5-3.5 5-1.5S14 8 12 8z"
+              stroke={tc(colors.navy)}
+              strokeWidth={1.7}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </Svg>
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Share your wishlist</Text>
-          <Text style={styles.sub}>Send a link when someone asks what books to get you. They don&apos;t need an account, and they can only view it.</Text>
+          <Text style={styles.sub}>
+            Send a link when someone asks what books to get you. They don&apos;t
+            need an account, and they can only view it.
+          </Text>
         </View>
       </View>
 
@@ -104,41 +142,106 @@ export default function ShareWishlistCard({ userId, itemCount }: { userId: strin
         {loading ? (
           <View style={styles.skeleton} />
         ) : !share ? (
-          <Pressable onPress={() => create(false)} disabled={working || !userId} style={({ pressed }) => [styles.btnDark, { alignSelf: "flex-start" }, (pressed || working) && { opacity: 0.8 }]} accessibilityRole="button">
-            {working && <ActivityIndicator size="small" color={colors.cream} />}
-            <Text style={styles.btnDarkText}>{working ? "Creating link…" : "Create share link"}</Text>
+          <Pressable
+            onPress={() => create(false)}
+            disabled={working || !userId}
+            style={({ pressed }) => [
+              styles.btnDark,
+              { alignSelf: "flex-start" },
+              (pressed || working) && { opacity: 0.8 },
+            ]}
+            accessibilityRole="button"
+          >
+            {working && (
+              <ActivityIndicator size="small" color={tc(colors.cream)} />
+            )}
+            <Text style={styles.btnDarkText}>
+              {working ? "Creating link…" : "Create share link"}
+            </Text>
           </Pressable>
         ) : !share.enabled ? (
           <View style={{ gap: 12 }}>
-            <Text style={styles.muted}>Sharing is off. Your old link shows a &quot;not available&quot; page.</Text>
-            <Pressable onPress={() => toggle(true)} disabled={working} style={({ pressed }) => [styles.btnDark, { alignSelf: "flex-start" }, (pressed || working) && { opacity: 0.8 }]} accessibilityRole="button">
+            <Text style={styles.muted}>
+              Sharing is off. Your old link shows a &quot;not available&quot;
+              page.
+            </Text>
+            <Pressable
+              onPress={() => toggle(true)}
+              disabled={working}
+              style={({ pressed }) => [
+                styles.btnDark,
+                { alignSelf: "flex-start" },
+                (pressed || working) && { opacity: 0.8 },
+              ]}
+              accessibilityRole="button"
+            >
               <Text style={styles.btnDarkText}>Turn sharing on</Text>
             </Pressable>
           </View>
         ) : !url ? (
-          <Text style={styles.warn}>The link is ready, but the app doesn&apos;t know the website&apos;s address. Add EXPO_PUBLIC_SITE_URL to .env.</Text>
+          <Text style={styles.warn}>
+            The link is ready, but the app doesn&apos;t know the website&apos;s
+            address. Add EXPO_PUBLIC_SITE_URL to .env.
+          </Text>
         ) : (
           <>
             <View style={styles.urlBox}>
-              <Text style={styles.url} numberOfLines={1} selectable ellipsizeMode="middle">
+              <Text
+                style={styles.url}
+                numberOfLines={1}
+                selectable
+                ellipsizeMode="middle"
+              >
                 {url}
               </Text>
             </View>
             <View style={styles.row}>
-              <Pressable onPress={copy} style={({ pressed }) => [styles.btnDark, { flex: 1 }, pressed && { opacity: 0.8 }]} accessibilityRole="button">
-                <Text style={styles.btnDarkText}>{copied ? "Copied ✓" : "Copy link"}</Text>
+              <Pressable
+                onPress={copy}
+                style={({ pressed }) => [
+                  styles.btnDark,
+                  { flex: 1 },
+                  pressed && { opacity: 0.8 },
+                ]}
+                accessibilityRole="button"
+              >
+                <Text style={styles.btnDarkText}>
+                  {copied ? "Copied ✓" : "Copy link"}
+                </Text>
               </Pressable>
-              <Pressable onPress={shareLink} style={({ pressed }) => [styles.btnOutline, { flex: 1 }, pressed && { opacity: 0.8 }]} accessibilityRole="button">
+              <Pressable
+                onPress={shareLink}
+                style={({ pressed }) => [
+                  styles.btnOutline,
+                  { flex: 1 },
+                  pressed && { opacity: 0.8 },
+                ]}
+                accessibilityRole="button"
+              >
                 <Text style={styles.btnOutlineText}>Share</Text>
               </Pressable>
             </View>
-            {itemCount === 0 && <Text style={[styles.warn, { marginTop: 10 }]}>Your wishlist is empty, so the link will show no books yet.</Text>}
+            {itemCount === 0 && (
+              <Text style={[styles.warn, { marginTop: 10 }]}>
+                Your wishlist is empty, so the link will show no books yet.
+              </Text>
+            )}
             <View style={styles.links}>
-              <Pressable onPress={() => create(true)} disabled={working} hitSlop={8}>
+              <Pressable
+                onPress={() => create(true)}
+                disabled={working}
+                hitSlop={8}
+              >
                 <Text style={styles.link}>Make a new link</Text>
               </Pressable>
-              <Pressable onPress={() => toggle(false)} disabled={working} hitSlop={8}>
-                <Text style={[styles.link, { color: "#a14e43" }]}>Turn off sharing</Text>
+              <Pressable
+                onPress={() => toggle(false)}
+                disabled={working}
+                hitSlop={8}
+              >
+                <Text style={[styles.link, { color: tc("#a14e43") }]}>
+                  Turn off sharing
+                </Text>
               </Pressable>
             </View>
           </>
@@ -149,23 +252,82 @@ export default function ShareWishlistCard({ userId, itemCount }: { userId: strin
   );
 }
 
-const styles = StyleSheet.create({
-  card: { borderRadius: 24, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(15,23,42,0.06)", padding: 18 },
+const styles = themedStyles(() => ({
+  card: {
+    borderRadius: 24,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: "rgba(15,23,42,0.06)",
+    padding: 18,
+  },
   head: { flexDirection: "row", gap: 14 },
-  icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.lilacSoft, alignItems: "center", justifyContent: "center" },
-  title: { fontFamily: fonts.serif, fontSize: 21, lineHeight: 27, color: colors.navy },
+  icon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.lilacSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  title: {
+    fontFamily: fonts.serif,
+    fontSize: 21,
+    lineHeight: 27,
+    color: colors.navy,
+  },
   sub: { marginTop: 4, fontSize: 13.5, lineHeight: 20, color: colors.slate500 },
-  skeleton: { height: 48, borderRadius: 14, backgroundColor: "rgba(15,23,42,0.05)" },
-  urlBox: { minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: "rgba(15,23,42,0.1)", backgroundColor: colors.cream, paddingHorizontal: 14, justifyContent: "center" },
+  skeleton: {
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: "rgba(15,23,42,0.05)",
+  },
+  urlBox: {
+    minHeight: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(15,23,42,0.1)",
+    backgroundColor: colors.cream,
+    paddingHorizontal: 14,
+    justifyContent: "center",
+  },
   url: { fontSize: 13.5, color: colors.slate600 },
   row: { flexDirection: "row", gap: 10, marginTop: 10 },
-  btnDark: { minHeight: 46, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 23, backgroundColor: colors.navy, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  btnDark: {
+    minHeight: 46,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 23,
+    backgroundColor: colors.navy,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
   btnDarkText: { color: colors.cream, fontSize: 14.5, fontWeight: "600" },
-  btnOutline: { minHeight: 46, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 23, borderWidth: 1, borderColor: colors.sage, alignItems: "center", justifyContent: "center" },
+  btnOutline: {
+    minHeight: 46,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: colors.sage,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   btnOutlineText: { color: colors.sageDark, fontSize: 14.5, fontWeight: "600" },
-  links: { flexDirection: "row", flexWrap: "wrap", columnGap: 20, rowGap: 8, marginTop: 14 },
-  link: { fontSize: 13.5, color: colors.slate500, textDecorationLine: "underline" },
+  links: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 20,
+    rowGap: 8,
+    marginTop: 14,
+  },
+  link: {
+    fontSize: 13.5,
+    color: colors.slate500,
+    textDecorationLine: "underline",
+  },
   muted: { fontSize: 14, lineHeight: 20, color: colors.slate500 },
   warn: { fontSize: 12.5, lineHeight: 18, color: "#8a6a22" },
   error: { marginTop: 10, fontSize: 13, color: "#a14e43" },
-});
+}));

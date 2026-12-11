@@ -4,43 +4,44 @@
 
 import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import {
-  Suspense,
-  lazy,
+  Component,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
 
+import CopySheet from "@/components/book/CopySheet";
 import CoverPhotoSheet, {
   SmallCamera,
   type PickedImage,
 } from "@/components/book/CoverPhotoSheet";
 import DateField from "@/components/book/DateField";
+import { FormatIcon } from "@/components/book/FormatPicker";
 import Journal from "@/components/book/Journal";
 import JourneyStepper, { CLAY } from "@/components/book/JourneyStepper";
 import ReviewPanel from "@/components/book/Review";
 import { Stars } from "@/components/book/Stars";
+import StoryCardSheet from "@/components/book/StoryCardSheet";
 import Toast, { type ToastState } from "@/components/book/Toast";
 import Glow from "@/components/Glow";
 import BookCover from "@/components/library/BookCover";
 import ProfileMenu from "@/components/nav/ProfileMenu";
-import { colors, fonts } from "@/constants/archive";
+import { bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import {
   STATUS_OPTIONS,
   STATUS_TOAST,
@@ -57,18 +58,68 @@ import {
   type JournalEntry,
   type Review,
 } from "@/lib/book";
+import { copySummary, formatMeta, type BookFormat } from "@/lib/bookFormat";
+import { showAlert } from "@/lib/dialog";
 import {
   coverSources,
   emitBookChange,
   normaliseStatus,
   signCovers,
 } from "@/lib/library";
+import { useBackLabel } from "@/lib/nav";
 import { supabase } from "@/lib/supabase";
 
 type Tab = "journal" | "review";
 
-// Loaded only when you open it: Skia (which draws the card) is large
-const StoryCardSheet = lazy(() => import("@/components/book/StoryCardSheet"));
+/**
+ * If the story card can't open (for example the app was built before Skia was
+ * added), say so instead of crashing the book page.
+ */
+class StoryCardBoundary extends Component<
+  { onError: () => void; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: Error) {
+    console.warn("Story card failed to open:", error.message);
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/** A phone-shaped frame with a sparkle: "make a story image" */
+function StoryIcon({ color = "#9a86b9" }: { color?: string }) {
+  return (
+    <Svg
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      <Rect
+        x={6}
+        y={2.5}
+        width={12}
+        height={19}
+        rx={2.5}
+        stroke={tc(color)}
+        strokeWidth={1.8}
+      />
+      <Path
+        d="M12 8.2l1 2.3 2.3 1-2.3 1-1 2.3-1-2.3-2.3-1 2.3-1z"
+        fill={tc(color)}
+      />
+      <Circle cx={12} cy={18.6} r={0.9} fill={tc(color)} />
+    </Svg>
+  );
+}
 
 const STATUS_DOT: Record<BookStatus, string> = {
   want_to_read: colors.lilac,
@@ -97,6 +148,8 @@ export default function BookPage() {
   const [savingDates, setSavingDates] = useState(false);
   const [datesError, setDatesError] = useState("");
   const [coverSheet, setCoverSheet] = useState(false);
+  // "Your copy": physical, read online or listened, and where it came from
+  const [copySheet, setCopySheet] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
   // Story card (social media image): which card to open with, or null when closed
   const [storyKind, setStoryKind] = useState<"about" | "review" | null>(null);
@@ -162,7 +215,7 @@ export default function BookPage() {
 
   usePreventRemove(hasUnsaved && !allowLeave, ({ repeat }) => {
     pendingLeave.current = repeat;
-    Alert.alert(
+    showAlert(
       "Leave without saving?",
       "You have a note or review you haven't saved. If you leave now, it'll be lost.",
       [
@@ -190,6 +243,7 @@ export default function BookPage() {
 
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace("/library");
+  const backLabel = useBackLabel();
 
   // ============================================================
   // Derived
@@ -417,7 +471,7 @@ export default function BookPage() {
             ]}
           >
             <Text style={styles.btnDarkText}>
-              {loadError ? "Try again" : "Back to My Library"}
+              {loadError ? "Try again" : backLabel}
             </Text>
           </Pressable>
         </View>
@@ -487,7 +541,7 @@ export default function BookPage() {
                 <View
                   style={[
                     styles.eyebrowDot,
-                    { backgroundColor: STATUS_DOT[status] },
+                    { backgroundColor: bg(STATUS_DOT[status]) },
                   ]}
                 />
                 <Text style={styles.eyebrow} maxFontSizeMultiplier={1.3}>
@@ -498,7 +552,9 @@ export default function BookPage() {
               {!!book.author && (
                 <Text style={styles.author}>
                   by{" "}
-                  <Text style={{ color: colors.slate600 }}>{book.author}</Text>
+                  <Text style={{ color: tc(colors.slate600) }}>
+                    {book.author}
+                  </Text>
                 </Text>
               )}
               {metaLine.length > 0 && (
@@ -602,6 +658,53 @@ export default function BookPage() {
             </View>
             {!!datesError && <Text style={styles.error}>{datesError}</Text>}
 
+            {/* Your copy: how you read it and where it came from */}
+            <Pressable
+              onPress={() => setCopySheet(true)}
+              style={({ pressed }) => [
+                styles.copyRow,
+                pressed && { opacity: 0.75 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={
+                copySummary(book.format, book.bought_from)
+                  ? `Your copy: ${copySummary(book.format, book.bought_from)}. Edit`
+                  : "Add how you read it and where you got it"
+              }
+            >
+              <View style={styles.copyIcon}>
+                {formatMeta(book.format) ? (
+                  <FormatIcon
+                    format={book.format as BookFormat}
+                    color={tc(colors.sageDark)}
+                    size={18}
+                  />
+                ) : (
+                  <Text style={{ color: tc(colors.sageDark), fontSize: 16 }}>
+                    +
+                  </Text>
+                )}
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.copyLabel}>Your copy</Text>
+                <Text
+                  style={[
+                    styles.copyText,
+                    !copySummary(book.format, book.bought_from) && {
+                      color: tc(colors.slate400),
+                    },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {copySummary(book.format, book.bought_from) ||
+                    "Bought, read online or listened? Add it"}
+                </Text>
+              </View>
+              <Text style={styles.copyEdit}>
+                {copySummary(book.format, book.bought_from) ? "Edit" : "Add"}
+              </Text>
+            </Pressable>
+
             {/* Actions */}
             <View style={styles.actions}>
               {showReviewNudge ? (
@@ -656,7 +759,7 @@ export default function BookPage() {
                 >
                   {savingStatus === "did_not_finish" ||
                   (isDnf && savingStatus === "reading") ? (
-                    <ActivityIndicator size="small" color={colors.navy} />
+                    <ActivityIndicator size="small" color={tc(colors.navy)} />
                   ) : (
                     <View style={styles.clayDot} />
                   )}
@@ -664,7 +767,7 @@ export default function BookPage() {
                     style={[
                       styles.btnOutlineText,
                       styles.btnLabel,
-                      isDnf && { color: "#7a3f33" },
+                      isDnf && { color: tc("#7a3f33") },
                     ]}
                     numberOfLines={1}
                     adjustsFontSizeToFit
@@ -686,12 +789,7 @@ export default function BookPage() {
                   accessibilityRole="button"
                   accessibilityHint="Makes an image of this book for Instagram or WhatsApp stories"
                 >
-                  <Text
-                    style={[styles.btnOutlineText, { color: "#9a86b9" }]}
-                    maxFontSizeMultiplier={1.2}
-                  >
-                    ▯
-                  </Text>
+                  <StoryIcon />
                   <Text
                     style={[styles.btnOutlineText, styles.btnLabel]}
                     numberOfLines={1}
@@ -748,7 +846,7 @@ export default function BookPage() {
                         <Text
                           style={[
                             styles.badgeText,
-                            active && { color: "#fff" },
+                            active && { color: tc("#fff") },
                           ]}
                           maxFontSizeMultiplier={1}
                         >
@@ -812,8 +910,39 @@ export default function BookPage() {
         onPicked={saveCover}
         onRemove={removeCover}
       />
+      {userId && (
+        <CopySheet
+          open={copySheet}
+          onClose={() => setCopySheet(false)}
+          bookId={book.id}
+          userId={userId}
+          format={(formatMeta(book.format)?.value ?? null) as BookFormat | null}
+          from={book.bought_from ?? null}
+          onSaved={(format, from, formatSaved) => {
+            setCopySheet(false);
+            setBook((cur) =>
+              cur ? { ...cur, format, bought_from: from } : cur,
+            );
+            showToast(
+              formatSaved ? "success" : "error",
+              formatSaved
+                ? "Saved."
+                : "Saved where it came from. To save how you read it, run book-format.sql in Supabase.",
+            );
+          }}
+        />
+      )}
       {userId && storyKind !== null && (
-        <Suspense fallback={null}>
+        <StoryCardBoundary
+          key={storyKind}
+          onError={() => {
+            setStoryKind(null);
+            showToast(
+              "error",
+              "Story cards need the latest version of the app. Update it and try again.",
+            );
+          }}
+        >
           <StoryCardSheet
             open={storyKind !== null}
             onClose={() => setStoryKind(null)}
@@ -830,7 +959,7 @@ export default function BookPage() {
             initialKind={storyKind ?? "review"}
             onToast={showToast}
           />
-        </Suspense>
+        </StoryCardBoundary>
       )}
     </Shell>
   );
@@ -851,6 +980,7 @@ function Shell({
   toast?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const backLabel = useBackLabel();
   return (
     <View style={styles.screen}>
       <Glow />
@@ -865,7 +995,7 @@ function Shell({
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M19 12H5m0 0l6-6m-6 6l6 6"
-                stroke={colors.slate500}
+                stroke={tc(colors.slate500)}
                 strokeWidth={1.8}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -876,7 +1006,7 @@ function Shell({
               numberOfLines={1}
               maxFontSizeMultiplier={1.3}
             >
-              Back to My Library
+              {backLabel}
             </Text>
           </Pressable>
           <ProfileMenu />
@@ -999,7 +1129,7 @@ function ActionButton({
       <Text
         style={[
           primary ? styles.btnSageText : styles.btnOutlineText,
-          iconColor ? { color: iconColor } : null,
+          iconColor ? { color: tc(iconColor) } : null,
         ]}
         maxFontSizeMultiplier={1.2}
       >
@@ -1027,7 +1157,7 @@ function ActionButton({
 
 const COVER_W = 196;
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.cream },
   topBar: {
     flexDirection: "row",
@@ -1188,6 +1318,36 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
   error: { marginTop: 8, fontSize: 12, color: "#a14e43" },
+  copyRow: {
+    marginTop: 14,
+    minHeight: 60,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(15,23,42,0.07)",
+    backgroundColor: colors.card,
+  },
+  copyIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: colors.sageSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  copyLabel: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: colors.slate400,
+  },
+  copyText: { marginTop: 1, fontSize: 14.5, color: colors.navy },
+  copyEdit: { fontSize: 13.5, fontWeight: "600", color: colors.sageDark },
 
   // Buttons
   actions: { marginTop: 18, gap: 10 },
@@ -1280,4 +1440,4 @@ const styles = StyleSheet.create({
   tabLineOn: { backgroundColor: colors.sage },
 
   skel: { backgroundColor: "rgba(15,23,42,0.07)" },
-});
+}));

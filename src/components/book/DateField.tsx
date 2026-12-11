@@ -3,11 +3,21 @@
 // Android uses the system dialog, iPhone shows a calendar in a sheet.
 // (Web previews fall back to typing YYYY-MM-DD.)
 
-import { colors } from "@/constants/archive";
+import { colors, tc, themedStyles } from "@/constants/archive";
 import { formatDay, fromISODate, toISODate } from "@/lib/book";
-import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import DateTimePicker, {
+  DateTimePickerAndroid,
+} from "@react-native-community/datetimepicker";
 import { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from "react-native";
+import {
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextStyle,
+} from "react-native";
 import Sheet from "./Sheet";
 
 type Props = {
@@ -23,9 +33,22 @@ type Props = {
   boxed?: boolean; // looks like a text box (used in forms)
 };
 
-export default function DateField({ value, onChange, min, max, label, placeholder = "Add date", disabled, textStyle, clearable, boxed }: Props) {
+export default function DateField({
+  value,
+  onChange,
+  min,
+  max,
+  label,
+  placeholder = "Add date",
+  disabled,
+  textStyle,
+  clearable,
+  boxed,
+}: Props) {
   const [iosOpen, setIosOpen] = useState(false);
-  const [draft, setDraft] = useState<Date>(value ? fromISODate(value) : new Date());
+  const [draft, setDraft] = useState<Date>(
+    value ? fromISODate(value) : new Date(),
+  );
 
   const minimumDate = min ? fromISODate(min) : undefined;
   const maximumDate = max ? fromISODate(max) : undefined;
@@ -35,7 +58,7 @@ export default function DateField({ value, onChange, min, max, label, placeholde
       <TextInput
         defaultValue={value ?? ""}
         placeholder="YYYY-MM-DD"
-        placeholderTextColor={colors.slate400}
+        placeholderTextColor={tc(colors.slate400)}
         editable={!disabled}
         onEndEditing={(e) => {
           const v = e.nativeEvent.text.trim();
@@ -49,7 +72,11 @@ export default function DateField({ value, onChange, min, max, label, placeholde
 
   function open() {
     if (disabled) return;
-    const current = value ? fromISODate(value) : maximumDate && maximumDate < new Date() ? maximumDate : new Date();
+    const current = value
+      ? fromISODate(value)
+      : maximumDate && maximumDate < new Date()
+        ? maximumDate
+        : new Date();
     if (Platform.OS === "android") {
       DateTimePickerAndroid.open({
         value: current,
@@ -68,21 +95,52 @@ export default function DateField({ value, onChange, min, max, label, placeholde
 
   return (
     <View style={[styles.row, boxed && styles.box]}>
-      <Pressable onPress={open} disabled={disabled} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${label}: ${value ? formatDay(value, "long") : "not set"}`} style={({ pressed }) => [{ flexShrink: 1 }, boxed && { flex: 1, minHeight: 46, justifyContent: "center" }, pressed && { opacity: 0.6 }]}>
-        <Text style={[styles.text, !value && styles.placeholder, textStyle]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.3}>
+      <Pressable
+        onPress={open}
+        disabled={disabled}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value ? formatDay(value, "long") : "not set"}`}
+        style={({ pressed }) => [
+          { flexShrink: 1 },
+          boxed && { flex: 1, minHeight: 46, justifyContent: "center" },
+          pressed && { opacity: 0.6 },
+        ]}
+      >
+        <Text
+          style={[styles.text, !value && styles.placeholder, textStyle]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          maxFontSizeMultiplier={1.3}
+        >
           {value ? formatDay(value) : placeholder}
         </Text>
       </Pressable>
 
       {clearable && !!value && !disabled && (
-        <Pressable onPress={() => onChange("")} hitSlop={10} accessibilityLabel={`Clear ${label.toLowerCase()}`} style={styles.clear}>
+        <Pressable
+          onPress={() => onChange("")}
+          hitSlop={10}
+          accessibilityLabel={`Clear ${label.toLowerCase()}`}
+          style={styles.clear}
+        >
           <Text style={styles.clearText}>×</Text>
         </Pressable>
       )}
 
       {Platform.OS === "ios" && (
         <Sheet open={iosOpen} title={label} onClose={() => setIosOpen(false)}>
-          <DateTimePicker value={draft} mode="date" display="inline" minimumDate={minimumDate} maximumDate={maximumDate} onChange={(_e, d) => d && setDraft(d)} accentColor={colors.sage} themeVariant="light" />
+          <DateTimePicker
+            value={draft}
+            mode="date"
+            display="inline"
+            minimumDate={minimumDate}
+            maximumDate={maximumDate}
+            onChange={(_e, d) => d && setDraft(d)}
+            accentColor={colors.sage}
+            themeVariant="light"
+          />
           <View style={styles.sheetRow}>
             <Pressable
               onPress={() => {
@@ -100,16 +158,40 @@ export default function DateField({ value, onChange, min, max, label, placeholde
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
-  box: { minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: "rgba(15,23,42,0.1)", backgroundColor: colors.field, paddingHorizontal: 14 },
-  clear: { width: 20, height: 20, borderRadius: 10, backgroundColor: "rgba(15,23,42,0.06)", alignItems: "center", justifyContent: "center" },
+  box: {
+    minHeight: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(15,23,42,0.1)",
+    backgroundColor: colors.field,
+    paddingHorizontal: 14,
+  },
+  clear: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: "rgba(15,23,42,0.06)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   clearText: { fontSize: 14, lineHeight: 16, color: colors.slate500 },
   text: { fontSize: 15, fontWeight: "500", color: colors.navy },
-  placeholder: { color: colors.sageDark, fontWeight: "500", textDecorationLine: "underline" },
+  placeholder: {
+    color: colors.sageDark,
+    fontWeight: "500",
+    textDecorationLine: "underline",
+  },
   webInput: { padding: 0, minHeight: 24 },
   sheetRow: { flexDirection: "row", gap: 10, marginTop: 10 },
-  sheetBtn: { flex: 1, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  sheetBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   sheetDark: { backgroundColor: colors.navy },
   sheetDarkText: { fontSize: 15, fontWeight: "600", color: colors.cream },
-});
+}));

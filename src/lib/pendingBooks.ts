@@ -1,21 +1,14 @@
 // src/lib/pendingBooks.ts
-// "Save for later": books that couldn't be looked up or saved (no signal, catalogue down)
-// wait here, on the phone, and are retried automatically until they're in your library.
-//
-// - Kept in local storage per account, so they survive closing the app.
-// - Retried a few minutes apart (3, 6, 12… up to 30 minutes), and straight away when
-//   the app comes back to the screen. You can also retry or remove one yourself.
-// - An ISBN the catalogues answer "not found" for stops retrying: it needs a title
-//   search or adding by hand instead, and says so.
 
 import {
-    LookupError,
-    SaveError,
-    addBookToLibrary,
-    cleanIsbn,
-    lookupIsbn,
-    type BookResult,
+  LookupError,
+  SaveError,
+  addBookToLibrary,
+  cleanIsbn,
+  lookupIsbn,
+  type BookResult,
 } from "@/lib/addBook";
+import type { BookFormat } from "@/lib/bookFormat";
 import type { BookStatus } from "@/lib/library";
 import { useSyncExternalStore } from "react";
 
@@ -27,6 +20,7 @@ export interface PendingBook {
   result: BookResult | null; // already found, only saving failed
   status: BookStatus;
   boughtFrom: string;
+  format?: BookFormat | null;
   createdAt: string;
   attempts: number;
   lastTriedAt: string | null;
@@ -110,6 +104,7 @@ export function savePending(
     result?: BookResult | null;
     status?: BookStatus;
     boughtFrom?: string;
+    format?: BookFormat | null;
   },
 ) {
   const list = read(userId);
@@ -130,6 +125,7 @@ export function savePending(
     result: item.result ?? existing?.result ?? null,
     status: item.status ?? existing?.status ?? "want_to_read",
     boughtFrom: item.boughtFrom ?? existing?.boughtFrom ?? "",
+    format: item.format ?? existing?.format ?? null,
     createdAt: existing?.createdAt ?? new Date().toISOString(),
     attempts: 0,
     lastTriedAt: new Date().toISOString(), // it just failed, so wait before the first retry
@@ -217,6 +213,7 @@ export async function processPending(
           result,
           status: item.status,
           boughtFrom: item.boughtFrom,
+          format: item.format ?? null,
           photo: null,
         });
         removePending(userId, item.id);

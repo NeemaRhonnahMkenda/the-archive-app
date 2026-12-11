@@ -5,15 +5,28 @@
 
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import Glow from "@/components/Glow";
 import Toast, { type ToastState } from "@/components/book/Toast";
 import GoalPicker from "@/components/diary/GoalPicker";
 import JournalDayCard from "@/components/diary/JournalDayCard";
-import LogSessionSheet, { type BookStatusChange } from "@/components/diary/LogSessionSheet";
+import LogSessionSheet, {
+  type BookStatusChange,
+} from "@/components/diary/LogSessionSheet";
 import ReadingHeatmap from "@/components/diary/ReadingHeatmap";
 import SessionCard from "@/components/diary/SessionCard";
 import StatTiles from "@/components/diary/StatTiles";
@@ -21,28 +34,33 @@ import StreakCelebration from "@/components/diary/StreakCelebration";
 import StreakFlame from "@/components/diary/StreakFlame";
 import StreakHero from "@/components/diary/StreakHero";
 import ProfileMenu from "@/components/nav/ProfileMenu";
-import { colors, fonts } from "@/constants/archive";
+import { bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import {
-    ACTIVITY_WINDOW_DAYS,
-    addDays,
-    buildActivity,
-    dayHeading,
-    deleteSession,
-    fetchBookOptions,
-    fetchJournalDays,
-    fetchOldestActivityDate,
-    fetchReadingStats,
-    fetchSessionsInRange,
-    formatMinutes,
-    localDateString,
-    todayMinutes,
-    type BookOption,
-    type JournalDay,
-    type ReadingSession,
-    type ReadingStats,
-    type SessionDraft,
+  ACTIVITY_WINDOW_DAYS,
+  addDays,
+  buildActivity,
+  dayHeading,
+  deleteSession,
+  fetchBookOptions,
+  fetchJournalDays,
+  fetchOldestActivityDate,
+  fetchReadingStats,
+  fetchSessionsInRange,
+  formatMinutes,
+  localDateString,
+  todayMinutes,
+  type BookOption,
+  type JournalDay,
+  type ReadingSession,
+  type ReadingStats,
+  type SessionDraft,
 } from "@/lib/diary";
-import { emitBookChange, onBookChange, onLibraryChange, type BookPatch } from "@/lib/library";
+import {
+  emitBookChange,
+  onBookChange,
+  onLibraryChange,
+  type BookPatch,
+} from "@/lib/library";
 import { supabase } from "@/lib/supabase";
 
 const SIDE = 16;
@@ -62,7 +80,9 @@ export default function DiaryPage() {
   const [books, setBooks] = useState<BookOption[]>([]);
   const [sessions, setSessions] = useState<ReadingSession[]>([]);
   const [journalDays, setJournalDays] = useState<JournalDay[]>([]);
-  const [rangeFrom, setRangeFrom] = useState(addDays(today, -(ACTIVITY_WINDOW_DAYS - 1)));
+  const [rangeFrom, setRangeFrom] = useState(
+    addDays(today, -(ACTIVITY_WINDOW_DAYS - 1)),
+  );
   const [oldest, setOldest] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -75,11 +95,15 @@ export default function DiaryPage() {
   const [draft, setDraft] = useState<SessionDraft | null>(null);
   const [logBookId, setLogBookId] = useState<string | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
-  const [celebrate, setCelebrate] = useState<{ streak: number; goalMet: boolean } | null>(null);
+  const [celebrate, setCelebrate] = useState<{
+    streak: number;
+    goalMet: boolean;
+  } | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
   const handledLogParam = useRef<string | null>(null);
 
-  const showToast = (type: "success" | "error", message: string) => setToast({ type, message, key: Date.now() });
+  const showToast = (type: "success" | "error", message: string) =>
+    setToast({ type, message, key: Date.now() });
 
   // ============================================================
   // Load
@@ -92,7 +116,13 @@ export default function DiaryPage() {
     const from = addDays(now, -(ACTIVITY_WINDOW_DAYS - 1));
     setToday(now);
     try {
-      const [s, b, sess, jd, old] = await Promise.all([fetchReadingStats(now), fetchBookOptions(uid), fetchSessionsInRange(uid, from, now), fetchJournalDays(from, now), fetchOldestActivityDate(uid)]);
+      const [s, b, sess, jd, old] = await Promise.all([
+        fetchReadingStats(now),
+        fetchBookOptions(uid),
+        fetchSessionsInRange(uid, from, now),
+        fetchJournalDays(from, now),
+        fetchOldestActivityDate(uid),
+      ]);
       setStats(s);
       setBooks(b);
       setSessions(sess);
@@ -117,13 +147,28 @@ export default function DiaryPage() {
   }, [load]);
 
   // Stay in step with the rest of the app
-  useEffect(() => onLibraryChange(() => userId && fetchBookOptions(userId).then(setBooks).catch(() => {})), [userId]);
+  useEffect(
+    () =>
+      onLibraryChange(
+        () =>
+          userId &&
+          fetchBookOptions(userId)
+            .then(setBooks)
+            .catch(() => {}),
+      ),
+    [userId],
+  );
   useEffect(
     () =>
       onBookChange((patch: BookPatch) => {
-        if (patch.status) setBooks((list) => list.map((b) => (b.id === patch.id ? { ...b, status: patch.status! } : b)));
+        if (patch.status)
+          setBooks((list) =>
+            list.map((b) =>
+              b.id === patch.id ? { ...b, status: patch.status! } : b,
+            ),
+          );
       }),
-    []
+    [],
   );
 
   const refreshStats = useCallback(async () => {
@@ -144,8 +189,12 @@ export default function DiaryPage() {
 
   // Book to preselect: the one you're reading most recently, else the first in the picker
   const defaultBookId = useMemo(() => {
-    const recent = sessions.find((s) => books.some((b) => b.id === s.book_id && b.status === "reading"));
-    return recent?.book_id ?? books.find((b) => b.status === "reading")?.id ?? null;
+    const recent = sessions.find((s) =>
+      books.some((b) => b.id === s.book_id && b.status === "reading"),
+    );
+    return (
+      recent?.book_id ?? books.find((b) => b.status === "reading")?.id ?? null
+    );
   }, [sessions, books]);
 
   const openLog = useCallback(
@@ -155,7 +204,7 @@ export default function DiaryPage() {
       setLogBookId(bookId ?? defaultBookId);
       setLogOpen(true);
     },
-    [defaultBookId]
+    [defaultBookId],
   );
 
   function openEdit(session: ReadingSession) {
@@ -189,9 +238,13 @@ export default function DiaryPage() {
   // Save / delete
   // ============================================================
 
-  async function handleSaved(saved: ReadingSession, bookChange: BookStatusChange | null) {
+  async function handleSaved(
+    saved: ReadingSession,
+    bookChange: BookStatusChange | null,
+  ) {
     const wasEdit = !!editing;
-    const firstToday = !wasEdit && saved.session_date === today && !stats?.read_today;
+    const firstToday =
+      !wasEdit && saved.session_date === today && !stats?.read_today;
     setLogOpen(false);
 
     // Show it straight away: replace or add, and drop that day's journal card for the book
@@ -199,15 +252,32 @@ export default function DiaryPage() {
       const others = list.filter((s) => s.id !== saved.id);
       return saved.session_date >= rangeFrom ? [saved, ...others] : others;
     });
-    setJournalDays((list) => list.filter((d) => !(d.book_id === saved.book_id && d.activity_date === saved.session_date)));
+    setJournalDays((list) =>
+      list.filter(
+        (d) =>
+          !(
+            d.book_id === saved.book_id &&
+            d.activity_date === saved.session_date
+          ),
+      ),
+    );
 
     if (bookChange) {
-      setBooks((list) => list.map((b) => (b.id === bookChange.id ? { ...b, status: bookChange.status } : b)));
-      emitBookChange({ id: bookChange.id, status: bookChange.status as BookPatch["status"] });
+      setBooks((list) =>
+        list.map((b) =>
+          b.id === bookChange.id ? { ...b, status: bookChange.status } : b,
+        ),
+      );
+      emitBookChange({
+        id: bookChange.id,
+        status: bookChange.status as BookPatch["status"],
+      });
     }
     if (!oldest || saved.session_date < oldest) setOldest(saved.session_date);
 
-    const goalBefore = stats ? todayMinutes(stats) >= stats.goal_minutes : false;
+    const goalBefore = stats
+      ? todayMinutes(stats) >= stats.goal_minutes
+      : false;
     let fresh: ReadingStats | null = null;
     try {
       fresh = await refreshStats();
@@ -218,12 +288,21 @@ export default function DiaryPage() {
 
     if (firstToday && fresh?.read_today) {
       setCelebrate({ streak: fresh.current_streak, goalMet: goalNow });
-      if (bookChange?.status === "finished") showToast("success", "Finished. It's on your Finished shelf now.");
+      if (bookChange?.status === "finished")
+        showToast("success", "Finished. It's on your Finished shelf now.");
       return;
     }
-    if (bookChange?.status === "finished") showToast("success", "Finished. It's on your Finished shelf now.");
-    else if (!wasEdit && !goalBefore && goalNow) showToast("success", "You've met today's reading goal.");
-    else showToast("success", wasEdit ? "Session updated." : `Logged ${formatMinutes(saved.minutes_read)}.`);
+    if (bookChange?.status === "finished")
+      showToast("success", "Finished. It's on your Finished shelf now.");
+    else if (!wasEdit && !goalBefore && goalNow)
+      showToast("success", "You've met today's reading goal.");
+    else
+      showToast(
+        "success",
+        wasEdit
+          ? "Session updated."
+          : `Logged ${formatMinutes(saved.minutes_read)}.`,
+      );
   }
 
   async function handleDelete(id: string) {
@@ -236,7 +315,10 @@ export default function DiaryPage() {
       refreshStats().catch(() => {});
     } catch (e) {
       setSessions(before);
-      showToast("error", (e as Error).message || "That session couldn't be deleted.");
+      showToast(
+        "error",
+        (e as Error).message || "That session couldn't be deleted.",
+      );
     }
   }
 
@@ -253,10 +335,16 @@ export default function DiaryPage() {
       let to = addDays(rangeFrom, -1);
       for (let i = 0; i < MAX_EMPTY_WINDOWS; i++) {
         const from = addDays(to, -(ACTIVITY_WINDOW_DAYS - 1));
-        const [sess, jd] = await Promise.all([fetchSessionsInRange(userId, from, to), fetchJournalDays(from, to)]);
+        const [sess, jd] = await Promise.all([
+          fetchSessionsInRange(userId, from, to),
+          fetchJournalDays(from, to),
+        ]);
         setRangeFrom(from);
         if (sess.length || jd.length) {
-          setSessions((list) => [...list, ...sess.filter((s) => !list.some((x) => x.id === s.id))]);
+          setSessions((list) => [
+            ...list,
+            ...sess.filter((s) => !list.some((x) => x.id === s.id)),
+          ]);
           setJournalDays((list) => [...list, ...jd]);
           break;
         }
@@ -264,7 +352,10 @@ export default function DiaryPage() {
         to = addDays(from, -1);
       }
     } catch (e) {
-      showToast("error", (e as Error).message || "Older entries couldn't load.");
+      showToast(
+        "error",
+        (e as Error).message || "Older entries couldn't load.",
+      );
     } finally {
       setLoadingOlder(false);
     }
@@ -274,8 +365,12 @@ export default function DiaryPage() {
   // Render
   // ============================================================
 
-  const groups = useMemo(() => buildActivity(sessions, journalDays), [sessions, journalDays]);
-  const hasAnyActivity = !!stats && (stats.totals.sessions > 0 || stats.totals.notes > 0);
+  const groups = useMemo(
+    () => buildActivity(sessions, journalDays),
+    [sessions, journalDays],
+  );
+  const hasAnyActivity =
+    !!stats && (stats.totals.sessions > 0 || stats.totals.notes > 0);
   const showStickyLog = !wide && !!stats && !loadError;
 
   const header = (
@@ -284,7 +379,10 @@ export default function DiaryPage() {
       <Text style={styles.h1} maxFontSizeMultiplier={1.3}>
         Reading Diary
       </Text>
-      <Text style={styles.lead}>Log what you read each day. Every session and journal note keeps your streak alive.</Text>
+      <Text style={styles.lead}>
+        Log what you read each day. Every session and journal note keeps your
+        streak alive.
+      </Text>
     </Animated.View>
   );
 
@@ -310,38 +408,70 @@ export default function DiaryPage() {
         <View style={styles.empty}>
           <StreakFlame lit={false} size={56} />
           <Text style={styles.emptyTitle}>Your diary is empty</Text>
-          <Text style={styles.emptyText}>Log your first reading session, or write a note in a book&apos;s journal, to start a streak.</Text>
-          <Pressable onPress={() => openLog()} style={({ pressed }) => [styles.btnSage, pressed && { opacity: 0.85 }]}>
+          <Text style={styles.emptyText}>
+            Log your first reading session, or write a note in a book&apos;s
+            journal, to start a streak.
+          </Text>
+          <Pressable
+            onPress={() => openLog()}
+            style={({ pressed }) => [
+              styles.btnSage,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
             <Text style={styles.btnSageText}>Log your first session</Text>
           </Pressable>
         </View>
       )}
-      {groups.length === 0 && hasAnyActivity && <Text style={styles.muted}>Nothing logged in the last {ACTIVITY_WINDOW_DAYS} days.</Text>}
+      {groups.length === 0 && hasAnyActivity && (
+        <Text style={styles.muted}>
+          Nothing logged in the last {ACTIVITY_WINDOW_DAYS} days.
+        </Text>
+      )}
 
       {groups.map((group) => (
         <View key={group.date} style={{ gap: 10 }}>
           <View style={styles.dayHead}>
             <Text style={styles.dayTitle}>{dayHeading(group.date, today)}</Text>
-            {group.minutes > 0 && <Text style={styles.dayMinutes}>{formatMinutes(group.minutes)}</Text>}
+            {group.minutes > 0 && (
+              <Text style={styles.dayMinutes}>
+                {formatMinutes(group.minutes)}
+              </Text>
+            )}
           </View>
           {group.items.map((item) =>
             item.kind === "session" ? (
               <Animated.View key={item.key} entering={FadeIn.duration(250)}>
-                <SessionCard session={item.session} onEdit={openEdit} onDelete={handleDelete} />
+                <SessionCard
+                  session={item.session}
+                  onEdit={openEdit}
+                  onDelete={handleDelete}
+                />
               </Animated.View>
             ) : (
               <Animated.View key={item.key} entering={FadeIn.duration(250)}>
                 <JournalDayCard day={item.day} onAddTime={openFromJournal} />
               </Animated.View>
-            )
+            ),
           )}
         </View>
       ))}
 
       {hasOlder && (
-        <Pressable onPress={showOlder} disabled={loadingOlder} style={({ pressed }) => [styles.btnOutline, pressed && { opacity: 0.7 }]}>
-          {loadingOlder && <ActivityIndicator size="small" color={colors.sage} />}
-          <Text style={styles.btnOutlineText}>{loadingOlder ? "Loading…" : "Show older entries"}</Text>
+        <Pressable
+          onPress={showOlder}
+          disabled={loadingOlder}
+          style={({ pressed }) => [
+            styles.btnOutline,
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          {loadingOlder && (
+            <ActivityIndicator size="small" color={tc(colors.sage)} />
+          )}
+          <Text style={styles.btnOutlineText}>
+            {loadingOlder ? "Loading…" : "Show older entries"}
+          </Text>
         </Pressable>
       )}
     </View>
@@ -359,30 +489,61 @@ export default function DiaryPage() {
         </View>
 
         <ScrollView
-          contentContainerStyle={{ paddingBottom: showStickyLog ? 110 + insets.bottom : 60 + insets.bottom }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.sage} colors={[colors.sage]} />}
+          contentContainerStyle={{
+            paddingBottom: showStickyLog
+              ? 110 + insets.bottom
+              : 60 + insets.bottom,
+          }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={tc(colors.sage)}
+              colors={[bg(colors.sage)]}
+            />
+          }
         >
           <View style={styles.inner}>
             {header}
 
             {loading ? (
               <View style={styles.center}>
-                <ActivityIndicator color={colors.sage} />
+                <ActivityIndicator color={tc(colors.sage)} />
                 <Text style={styles.muted}>Opening your diary…</Text>
               </View>
             ) : loadError || !stats ? (
-              <View style={[styles.card, { marginTop: 22, alignItems: "center", gap: 12 }]}>
+              <View
+                style={[
+                  styles.card,
+                  { marginTop: 22, alignItems: "center", gap: 12 },
+                ]}
+              >
                 <Text style={styles.h2}>Your diary didn&apos;t load</Text>
-                <Text style={[styles.muted, { textAlign: "center" }]}>{loadError || "Check your connection and try again."}</Text>
-                <Pressable onPress={() => userId && load(userId)} style={styles.btnSage}>
+                <Text style={[styles.muted, { textAlign: "center" }]}>
+                  {loadError || "Check your connection and try again."}
+                </Text>
+                <Pressable
+                  onPress={() => userId && load(userId)}
+                  style={styles.btnSage}
+                >
                   <Text style={styles.btnSageText}>Try again</Text>
                 </Pressable>
               </View>
             ) : (
               <View style={{ marginTop: 22, gap: 20 }}>
-                <StreakHero stats={stats} onLog={() => openLog()} onChangeGoal={() => setGoalOpen(true)} />
+                <StreakHero
+                  stats={stats}
+                  onLog={() => openLog()}
+                  onChangeGoal={() => setGoalOpen(true)}
+                />
                 {wide ? (
-                  <View style={{ flexDirection: "row", gap: 20, alignItems: "flex-start" }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      gap: 20,
+                      alignItems: "flex-start",
+                    }}
+                  >
                     <View style={{ flex: 1, minWidth: 0 }}>{activity}</View>
                     <View style={{ width: 380 }}>{sideColumn}</View>
                   </View>
@@ -399,8 +560,21 @@ export default function DiaryPage() {
 
         {/* Sticky log button on phones */}
         {showStickyLog && (
-          <View pointerEvents="box-none" style={[styles.sticky, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-            <Pressable onPress={() => openLog()} style={({ pressed }) => [styles.stickyBtn, pressed && { opacity: 0.9 }]} accessibilityRole="button">
+          <View
+            pointerEvents="box-none"
+            style={[
+              styles.sticky,
+              { paddingBottom: Math.max(insets.bottom, 12) },
+            ]}
+          >
+            <Pressable
+              onPress={() => openLog()}
+              style={({ pressed }) => [
+                styles.stickyBtn,
+                pressed && { opacity: 0.9 },
+              ]}
+              accessibilityRole="button"
+            >
               <Text style={styles.stickyText} maxFontSizeMultiplier={1.2}>
                 ✎ Log reading
               </Text>
@@ -436,43 +610,158 @@ export default function DiaryPage() {
         />
       )}
       {stats && (
-        <StreakCelebration open={!!celebrate} streak={celebrate?.streak ?? 0} goalMet={!!celebrate?.goalMet} days={stats.days} today={stats.today} onClose={() => setCelebrate(null)} />
+        <StreakCelebration
+          open={!!celebrate}
+          streak={celebrate?.streak ?? 0}
+          goalMet={!!celebrate?.goalMet}
+          days={stats.days}
+          today={stats.today}
+          onClose={() => setCelebrate(null)}
+        />
       )}
       <Toast toast={toast} onClose={() => setToast(null)} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.cream },
-  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingVertical: 8 },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
   wordmark: { fontFamily: fonts.serif, fontSize: 20, color: colors.navy },
-  inner: { width: "100%", maxWidth: MAX_WIDTH, alignSelf: "center", paddingHorizontal: SIDE },
+  inner: {
+    width: "100%",
+    maxWidth: MAX_WIDTH,
+    alignSelf: "center",
+    paddingHorizontal: SIDE,
+  },
   center: { paddingVertical: 60, alignItems: "center", gap: 10 },
 
-  eyebrow: { fontSize: 11.5, fontWeight: "600", letterSpacing: 2.4, textTransform: "uppercase", color: colors.sage },
-  h1: { marginTop: 8, fontFamily: fonts.serif, fontSize: 40, lineHeight: 48, color: colors.navy },
+  eyebrow: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    letterSpacing: 2.4,
+    textTransform: "uppercase",
+    color: colors.sage,
+  },
+  h1: {
+    marginTop: 8,
+    fontFamily: fonts.serif,
+    fontSize: 40,
+    lineHeight: 48,
+    color: colors.navy,
+  },
   lead: { marginTop: 8, fontSize: 16, lineHeight: 24, color: colors.slate600 },
-  h2: { fontFamily: fonts.serif, fontSize: 24, lineHeight: 30, color: colors.navy },
+  h2: {
+    fontFamily: fonts.serif,
+    fontSize: 24,
+    lineHeight: 30,
+    color: colors.navy,
+  },
   muted: { fontSize: 14, lineHeight: 20, color: colors.slate500 },
   link: { fontSize: 14, fontWeight: "600", color: colors.sageDark },
-  card: { borderRadius: 24, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(15,23,42,0.06)", padding: 20 },
+  card: {
+    borderRadius: 24,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: "rgba(15,23,42,0.06)",
+    padding: 20,
+  },
 
-  activityHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  dayHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10, paddingHorizontal: 4, marginTop: 6 },
-  dayTitle: { fontSize: 12, fontWeight: "700", letterSpacing: 1.6, textTransform: "uppercase", color: colors.slate500, flexShrink: 1 },
+  activityHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  dayHead: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: 4,
+    marginTop: 6,
+  },
+  dayTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1.6,
+    textTransform: "uppercase",
+    color: colors.slate500,
+    flexShrink: 1,
+  },
   dayMinutes: { fontSize: 12.5, color: colors.slate400 },
 
-  empty: { borderRadius: 24, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(15,23,42,0.15)", backgroundColor: colors.card, padding: 28, alignItems: "center", gap: 10 },
-  emptyTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.navy, marginTop: 6 },
-  emptyText: { fontSize: 14, lineHeight: 21, color: colors.slate500, textAlign: "center", maxWidth: 340 },
+  empty: {
+    borderRadius: 24,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "rgba(15,23,42,0.15)",
+    backgroundColor: colors.card,
+    padding: 28,
+    alignItems: "center",
+    gap: 10,
+  },
+  emptyTitle: {
+    fontFamily: fonts.serif,
+    fontSize: 22,
+    color: colors.navy,
+    marginTop: 6,
+  },
+  emptyText: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.slate500,
+    textAlign: "center",
+    maxWidth: 340,
+  },
 
-  btnSage: { marginTop: 6, minHeight: 48, paddingHorizontal: 22, borderRadius: 24, backgroundColor: colors.sage, alignItems: "center", justifyContent: "center" },
+  btnSage: {
+    marginTop: 6,
+    minHeight: 48,
+    paddingHorizontal: 22,
+    borderRadius: 24,
+    backgroundColor: colors.sage,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   btnSageText: { color: "#fff", fontSize: 15, fontWeight: "700" },
-  btnOutline: { minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: "rgba(15,23,42,0.12)", backgroundColor: colors.field, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 6 },
+  btnOutline: {
+    minHeight: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: "rgba(15,23,42,0.12)",
+    backgroundColor: colors.field,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 6,
+  },
   btnOutlineText: { fontSize: 14.5, fontWeight: "600", color: colors.navy },
 
-  sticky: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: "rgba(253,250,243,0.96)", borderTopWidth: 1, borderTopColor: "rgba(15,23,42,0.06)" },
-  stickyBtn: { minHeight: 54, borderRadius: 27, backgroundColor: colors.sage, alignItems: "center", justifyContent: "center" },
+  sticky: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    backgroundColor: "rgba(253,250,243,0.96)",
+    borderTopWidth: 1,
+    borderTopColor: "rgba(15,23,42,0.06)",
+  },
+  stickyBtn: {
+    minHeight: 54,
+    borderRadius: 27,
+    backgroundColor: colors.sage,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   stickyText: { color: "#fff", fontSize: 16, fontWeight: "700" },
-});
+}));

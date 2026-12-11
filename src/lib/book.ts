@@ -25,6 +25,8 @@ export interface BookRow {
   pages: number | null;
   started_on?: string | null; // need reading-dates.sql
   finished_on?: string | null;
+  bought_from?: string | null; // where it came from
+  format?: string | null; // print | ebook | audiobook (needs book-format.sql)
 }
 
 export interface Review {
@@ -231,26 +233,29 @@ const JOURNAL_SELECT =
   "id, entry_date, content, chapter, page_number, created_at, updated_at";
 
 export async function loadBookPage(bookId: string, userId: string) {
-  // Reading dates need reading-dates.sql; before it's run, load the book without them
-  let datesAvailable = true;
+  // Some columns come from optional SQL files (reading-dates.sql, book-format.sql).
+  // If one hasn't been run yet, load the book without those columns.
+  let optional = ["bought_from", "format", "started_on", "finished_on"];
   let bookResult = await supabase
     .from("books")
-    .select(`${BOOK_SELECT}, started_on, finished_on`)
+    .select([BOOK_SELECT, ...optional].join(", "))
     .eq("id", bookId)
     .eq("user_id", userId)
     .maybeSingle();
-  if (
-    bookResult.error &&
-    /started_on|finished_on/.test(bookResult.error.message)
-  ) {
-    datesAvailable = false;
+  for (let tries = 0; bookResult.error && tries < 3; tries++) {
+    const message = bookResult.error.message;
+    const missing = optional.filter((c) => message.includes(c));
+    if (!missing.length) break;
+    optional = optional.filter((c) => !missing.includes(c));
     bookResult = await supabase
       .from("books")
-      .select(BOOK_SELECT)
+      .select([BOOK_SELECT, ...optional].join(", "))
       .eq("id", bookId)
       .eq("user_id", userId)
       .maybeSingle();
   }
+  const datesAvailable = optional.includes("started_on");
+  const formatAvailable = optional.includes("format");
 
   const [reviewResult, journalResult, diaryResult] = await Promise.all([
     supabase
@@ -292,6 +297,7 @@ export async function loadBookPage(bookId: string, userId: string) {
     entries: (journalResult.data ?? []) as JournalEntry[],
     diaryPage: diaryTop != null ? Number(diaryTop) : null,
     datesAvailable,
+    formatAvailable,
   };
 }
 

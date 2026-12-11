@@ -6,31 +6,97 @@
 
 import { BarcodeGlyph, useAddBook } from "@/components/add/AddBookSheet";
 import UserAvatar from "@/components/profile/UserAvatar";
-import { colors, fonts } from "@/constants/archive";
+import { bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
+import { showAlert } from "@/lib/dialog";
+import { goToMainPage, type MainPage } from "@/lib/nav";
 import { onProfileChange } from "@/lib/profile";
 import { supabase } from "@/lib/supabase";
-import { router, usePathname, type Href } from "expo-router";
+import { usePathname } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import Animated, { FadeIn, SlideInRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-type Page = { href: string; label: string; hint: string; icon: string; ready: boolean };
+type Page = {
+  href: string;
+  label: string;
+  hint: string;
+  icon: string;
+  ready: boolean;
+};
 
 export const PAGES: Page[] = [
-  { href: "/library", label: "My Library", hint: "Every book you own", icon: "M4 19.5V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2.5zM4 19.5A2.5 2.5 0 016.5 22H19v-3", ready: true },
-  { href: "/reading", label: "Reading", hint: "How and what you read", icon: "M3 3v18h18M7 15l4-4 3 3 5-6", ready: true },
-  { href: "/wishlist", label: "Wishlist", hint: "Books you'd like next", icon: "M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z", ready: true },
-  { href: "/family", label: "Family", hint: "Shared shelves and readers", icon: "M17 20v-2a4 4 0 00-3-3.9M9 14a4 4 0 00-4 4v2M12 7a3 3 0 11-6 0 3 3 0 016 0zm6 1a2.5 2.5 0 11-5 0", ready: true },
-  { href: "/diary", label: "Diary", hint: "Your reading sessions", icon: "M8 2v3m8-3v3M4 8h16M5 5h14v15H5z", ready: true },
-  { href: "/profile", label: "Profile", hint: "Your account and settings", icon: "M20 21a8 8 0 00-16 0M16 7a4 4 0 11-8 0 4 4 0 018 0z", ready: true },
+  {
+    href: "/library",
+    label: "My Library",
+    hint: "Every book you own",
+    icon: "M4 19.5V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2.5zM4 19.5A2.5 2.5 0 016.5 22H19v-3",
+    ready: true,
+  },
+  {
+    href: "/reading",
+    label: "Reading",
+    hint: "How and what you read",
+    icon: "M3 3v18h18M7 15l4-4 3 3 5-6",
+    ready: true,
+  },
+  {
+    href: "/wishlist",
+    label: "Wishlist",
+    hint: "Books you'd like next",
+    icon: "M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z",
+    ready: true,
+  },
+  {
+    href: "/family",
+    label: "Family",
+    hint: "Shared shelves and readers",
+    icon: "M17 20v-2a4 4 0 00-3-3.9M9 14a4 4 0 00-4 4v2M12 7a3 3 0 11-6 0 3 3 0 016 0zm6 1a2.5 2.5 0 11-5 0",
+    ready: true,
+  },
+  {
+    href: "/diary",
+    label: "Diary",
+    hint: "Your reading sessions",
+    icon: "M8 2v3m8-3v3M4 8h16M5 5h14v15H5z",
+    ready: true,
+  },
+  {
+    href: "/profile",
+    label: "Profile",
+    hint: "Your account and settings",
+    icon: "M20 21a8 8 0 00-16 0M16 7a4 4 0 11-8 0 4 4 0 018 0z",
+    ready: true,
+  },
 ];
 
-function Glyph({ d, color, size = 20 }: { d: string; color: string; size?: number }) {
+function Glyph({
+  d,
+  color,
+  size = 20,
+}: {
+  d: string;
+  color: string;
+  size?: number;
+}) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d={d} stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+      <Path
+        d={d}
+        stroke={tc(color)}
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }
@@ -55,7 +121,11 @@ export default function ProfileMenu() {
       const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
       setName(String(meta.full_name || meta.display_name || meta.name || ""));
       // Your picture and username from your profile (none yet is fine)
-      const { data: profile } = await supabase.from("profiles").select("username, avatar_url").eq("id", user.id).maybeSingle();
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("username, avatar_url")
+        .eq("id", user.id)
+        .maybeSingle();
       if (!active || !profile) return;
       setUsername((profile as { username: string | null }).username);
       setAvatarUrl((profile as { avatar_url: string | null }).avatar_url);
@@ -71,17 +141,22 @@ export default function ProfileMenu() {
     };
   }, []);
 
-  const display = username ? `@${username}` : name || email.split("@")[0] || "Reader";
+  const display = username
+    ? `@${username}`
+    : name || email.split("@")[0] || "Reader";
   const avatarLabel = username || name || email || "A";
 
   // A page counts as "here" for its own screens too (a book page sits under My Library)
-  const isHere = (href: string) => pathname === href || pathname.startsWith(`${href}/`) || (href === "/library" && pathname.startsWith("/book/"));
+  const isHere = (href: string) =>
+    pathname === href ||
+    pathname.startsWith(`${href}/`) ||
+    (href === "/library" && pathname.startsWith("/book/"));
 
   function go(page: Page) {
     setOpen(false);
-    if (isHere(page.href) && pathname === page.href) return;
-    // navigate() goes back to the page if it's already open, instead of stacking a copy
-    setTimeout(() => router.navigate(page.href as Href), 180);
+    if (pathname === page.href) return;
+    // Menu pages replace each other instead of stacking up, so Back doesn't walk through them all
+    setTimeout(() => goToMainPage(page.href as MainPage, pathname), 180);
   }
 
   // Close the menu first: phones can't slide one sheet up while another is sliding away
@@ -91,20 +166,28 @@ export default function ProfileMenu() {
   }
 
   function confirmSignOut() {
-    Alert.alert("Sign out?", email ? `You're signed in as ${email}.` : undefined, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Sign out",
-        style: "destructive",
-        onPress: async () => {
-          setSigningOut(true);
-          const { error } = await supabase.auth.signOut();
-          setSigningOut(false);
-          if (error) Alert.alert("Sign out failed", "Check your connection and try again.");
-          else setOpen(false); // the app takes you to the landing page
+    showAlert(
+      "Sign out?",
+      email ? `You're signed in as ${email}.` : undefined,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Sign out",
+          style: "destructive",
+          onPress: async () => {
+            setSigningOut(true);
+            const { error } = await supabase.auth.signOut();
+            setSigningOut(false);
+            if (error)
+              showAlert(
+                "Sign out failed",
+                "Check your connection and try again.",
+              );
+            else setOpen(false); // the app takes you to the landing page
+          },
         },
-      },
-    ]);
+      ],
+    );
   }
 
   return (
@@ -117,14 +200,38 @@ export default function ProfileMenu() {
         accessibilityHint="Move between pages or sign out"
         style={({ pressed }) => [styles.avatarBtn, pressed && { opacity: 0.7 }]}
       >
-        <UserAvatar url={avatarUrl} label={avatarLabel} size={38} background={colors.sage} />
+        <UserAvatar
+          url={avatarUrl}
+          label={avatarLabel}
+          size={38}
+          background={colors.sage}
+        />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)} statusBarTranslucent>
+      <Modal
+        visible={open}
+        transparent
+        animationType="none"
+        onRequestClose={() => setOpen(false)}
+        statusBarTranslucent
+      >
         <Animated.View entering={FadeIn.duration(180)} style={styles.backdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel="Close menu" />
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setOpen(false)}
+            accessibilityLabel="Close menu"
+          />
 
-          <Animated.View entering={SlideInRight.duration(260)} style={[styles.panel, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 16 }]}>
+          <Animated.View
+            entering={SlideInRight.duration(260)}
+            style={[
+              styles.panel,
+              {
+                paddingTop: insets.top + 14,
+                paddingBottom: insets.bottom + 16,
+              },
+            ]}
+          >
             {/* Who you are */}
             <View style={styles.head}>
               <Pressable
@@ -132,7 +239,12 @@ export default function ProfileMenu() {
                 accessibilityRole="link"
                 accessibilityLabel="Open your profile"
               >
-                <UserAvatar url={avatarUrl} label={avatarLabel} size={48} background={colors.sage} />
+                <UserAvatar
+                  url={avatarUrl}
+                  label={avatarLabel}
+                  size={48}
+                  background={colors.sage}
+                />
               </Pressable>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.name} numberOfLines={1}>
@@ -144,48 +256,103 @@ export default function ProfileMenu() {
                   </Text>
                 )}
               </View>
-              <Pressable onPress={() => setOpen(false)} hitSlop={10} style={styles.close} accessibilityLabel="Close menu">
+              <Pressable
+                onPress={() => setOpen(false)}
+                hitSlop={10}
+                style={styles.close}
+                accessibilityLabel="Close menu"
+              >
                 <Text style={styles.closeText}>×</Text>
               </Pressable>
             </View>
 
             {/* Add a book: the main action, so it sits above the pages */}
-            <Pressable onPress={startAdding} style={({ pressed }) => [styles.add, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityHint="Scan a barcode or type an ISBN">
+            <Pressable
+              onPress={startAdding}
+              style={({ pressed }) => [
+                styles.add,
+                pressed && { opacity: 0.85 },
+              ]}
+              accessibilityRole="button"
+              accessibilityHint="Scan a barcode or type an ISBN"
+            >
               <View style={styles.addIcon}>
-                <BarcodeGlyph color={colors.navy} size={20} />
+                <BarcodeGlyph color={tc(colors.navy)} size={20} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.addTitle}>Add a book</Text>
-                <Text style={styles.addHint}>Scan the barcode or type the ISBN</Text>
+                <Text style={styles.addHint}>
+                  Scan the barcode or type the ISBN
+                </Text>
               </View>
-              <Text style={[styles.chev, { color: colors.cream }]}>+</Text>
+              <Text style={[styles.chev, { color: tc(colors.cream) }]}>+</Text>
             </Pressable>
 
             <Text style={styles.section}>Go to</Text>
 
             {/* Pages */}
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              style={{ flex: 1 }}
+              contentContainerStyle={{ gap: 4 }}
+              showsVerticalScrollIndicator={false}
+            >
               {PAGES.map((page) => {
                 const here = isHere(page.href);
-                const tint = here ? colors.sageDark : page.ready ? colors.navy : colors.slate400;
+                const tint = here
+                  ? colors.sageDark
+                  : page.ready
+                    ? colors.navy
+                    : colors.slate400;
                 return (
                   <Pressable
                     key={page.href}
                     onPress={() => go(page)}
                     disabled={!page.ready}
-                    style={({ pressed }) => [styles.item, here && styles.itemHere, pressed && { opacity: 0.7 }]}
+                    style={({ pressed }) => [
+                      styles.item,
+                      here && styles.itemHere,
+                      pressed && { opacity: 0.7 },
+                    ]}
                     accessibilityRole="link"
-                    accessibilityState={{ selected: here, disabled: !page.ready }}
-                    accessibilityLabel={page.ready ? page.label : `${page.label}, coming soon`}
+                    accessibilityState={{
+                      selected: here,
+                      disabled: !page.ready,
+                    }}
+                    accessibilityLabel={
+                      page.ready ? page.label : `${page.label}, coming soon`
+                    }
                   >
-                    <View style={[styles.icon, here && { backgroundColor: "#fff" }]}>
-                      <Glyph d={page.icon} color={tint} />
+                    <View
+                      style={[
+                        styles.icon,
+                        here && { backgroundColor: bg("#fff") },
+                      ]}
+                    >
+                      <Glyph d={page.icon} color={tc(tint)} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: page.ready ? colors.navy : colors.slate400 }, here && { fontWeight: "700" }]}>{page.label}</Text>
+                      <Text
+                        style={[
+                          styles.label,
+                          {
+                            color: tc(
+                              page.ready ? colors.navy : colors.slate400,
+                            ),
+                          },
+                          here && { fontWeight: "700" },
+                        ]}
+                      >
+                        {page.label}
+                      </Text>
                       <Text style={styles.hint}>{page.hint}</Text>
                     </View>
-                    {here ? <View style={styles.hereDot} /> : !page.ready ? <Text style={styles.soon}>Soon</Text> : <Text style={styles.chev}>›</Text>}
+                    {here ? (
+                      <View style={styles.hereDot} />
+                    ) : !page.ready ? (
+                      <Text style={styles.soon}>Soon</Text>
+                    ) : (
+                      <Text style={styles.chev}>›</Text>
+                    )}
                   </Pressable>
                 );
               })}
@@ -193,9 +360,27 @@ export default function ProfileMenu() {
 
             {/* Sign out, always at the bottom */}
             <View style={styles.foot}>
-              <Pressable onPress={confirmSignOut} disabled={signingOut} style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.75 }]} accessibilityRole="button">
-                {signingOut ? <ActivityIndicator size="small" color="#a14e43" /> : <Glyph d="M15 17l5-5-5-5M20 12H9M12 21H5a2 2 0 01-2-2V5a2 2 0 012-2h7" color="#a14e43" size={18} />}
-                <Text style={styles.signOutText}>{signingOut ? "Signing out…" : "Sign out"}</Text>
+              <Pressable
+                onPress={confirmSignOut}
+                disabled={signingOut}
+                style={({ pressed }) => [
+                  styles.signOut,
+                  pressed && { opacity: 0.75 },
+                ]}
+                accessibilityRole="button"
+              >
+                {signingOut ? (
+                  <ActivityIndicator size="small" color={tc("#a14e43")} />
+                ) : (
+                  <Glyph
+                    d="M15 17l5-5-5-5M20 12H9M12 21H5a2 2 0 01-2-2V5a2 2 0 012-2h7"
+                    color={tc("#a14e43")}
+                    size={18}
+                  />
+                )}
+                <Text style={styles.signOutText}>
+                  {signingOut ? "Signing out…" : "Sign out"}
+                </Text>
               </Pressable>
               <Text style={styles.brand}>The Archive</Text>
             </View>
@@ -206,10 +391,20 @@ export default function ProfileMenu() {
   );
 }
 
-const styles = StyleSheet.create({
-  avatarBtn: { borderRadius: 21, padding: 2, borderWidth: 1.5, borderColor: "rgba(122,148,124,0.45)" },
+const styles = themedStyles(() => ({
+  avatarBtn: {
+    borderRadius: 21,
+    padding: 2,
+    borderWidth: 1.5,
+    borderColor: "rgba(122,148,124,0.45)",
+  },
 
-  backdrop: { flex: 1, flexDirection: "row", justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.45)" },
+  backdrop: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(15,23,42,0.45)",
+  },
   panel: {
     width: "84%",
     maxWidth: 360,
@@ -224,28 +419,118 @@ const styles = StyleSheet.create({
     shadowOffset: { width: -10, height: 0 },
     elevation: 16,
   },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: "rgba(15,23,42,0.07)" },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 4,
+    paddingBottom: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(15,23,42,0.07)",
+  },
   name: { fontFamily: fonts.serif, fontSize: 19, color: colors.navy },
   email: { marginTop: 2, fontSize: 12, color: colors.slate500 },
-  close: { width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(15,23,42,0.05)", alignItems: "center", justifyContent: "center" },
+  close: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(15,23,42,0.05)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   closeText: { fontSize: 20, lineHeight: 22, color: colors.slate500 },
 
-  add: { marginTop: 16, flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 20, backgroundColor: colors.sage },
-  addIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
+  add: {
+    marginTop: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderRadius: 20,
+    backgroundColor: colors.sage,
+  },
+  addIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: colors.cream,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   addTitle: { fontSize: 15.5, fontWeight: "700", color: "#fff" },
   addHint: { marginTop: 1, fontSize: 12, color: "rgba(255,255,255,0.8)" },
-  section: { marginTop: 18, marginBottom: 8, paddingHorizontal: 8, fontSize: 11, fontWeight: "600", letterSpacing: 2, textTransform: "uppercase", color: colors.slate400 },
-  item: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 18 },
+  section: {
+    marginTop: 18,
+    marginBottom: 8,
+    paddingHorizontal: 8,
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 2,
+    textTransform: "uppercase",
+    color: colors.slate400,
+  },
+  item: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderRadius: 18,
+  },
   itemHere: { backgroundColor: colors.sageSoft },
-  icon: { width: 40, height: 40, borderRadius: 14, backgroundColor: "rgba(15,23,42,0.04)", alignItems: "center", justifyContent: "center" },
+  icon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: "rgba(15,23,42,0.04)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   label: { fontSize: 15, fontWeight: "500" },
   hint: { marginTop: 1, fontSize: 12, color: colors.slate400 },
-  hereDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.sage, marginRight: 4 },
-  soon: { fontSize: 10, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase", color: colors.lilac, backgroundColor: colors.lilacSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden" },
+  hereDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.sage,
+    marginRight: 4,
+  },
+  soon: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: colors.lilac,
+    backgroundColor: colors.lilacSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    overflow: "hidden",
+  },
   chev: { fontSize: 22, color: colors.slate400, marginRight: 2 },
 
-  foot: { paddingTop: 14, borderTopWidth: 1, borderTopColor: "rgba(15,23,42,0.07)", gap: 12 },
-  signOut: { height: 50, borderRadius: 25, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "#fbefed", borderWidth: 1, borderColor: "rgba(161,78,67,0.15)" },
+  foot: {
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(15,23,42,0.07)",
+    gap: 12,
+  },
+  signOut: {
+    height: 50,
+    borderRadius: 25,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#fbefed",
+    borderWidth: 1,
+    borderColor: "rgba(161,78,67,0.15)",
+  },
   signOutText: { fontSize: 15, fontWeight: "600", color: "#a14e43" },
-  brand: { textAlign: "center", fontFamily: fonts.serif, fontSize: 13, color: colors.slate400 },
-});
+  brand: {
+    textAlign: "center",
+    fontFamily: fonts.serif,
+    fontSize: 13,
+    color: colors.slate400,
+  },
+}));

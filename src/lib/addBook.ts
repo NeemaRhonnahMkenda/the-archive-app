@@ -3,6 +3,7 @@
 // Same rules as the website: Open Library first, Google Books as the fallback,
 // the same fields saved to `books`, and an optional photo of your own copy.
 
+import type { BookFormat } from "@/lib/bookFormat";
 import { COVER_BUCKET, type BookStatus } from "@/lib/library";
 import { supabase } from "@/lib/supabase";
 
@@ -761,9 +762,10 @@ export async function addBookToLibrary(opts: {
   result: BookResult;
   status: BookStatus;
   boughtFrom: string;
+  format?: BookFormat | null;
   photo: { uri: string; mimeType?: string | null } | null;
 }) {
-  const { userId, result, status, boughtFrom, photo } = opts;
+  const { userId, result, status, boughtFrom, format = null, photo } = opts;
   if (!result.title?.trim())
     throw new SaveError("Give the book a title before adding it.", false);
 
@@ -804,15 +806,27 @@ export async function addBookToLibrary(opts: {
   let data: { id: string } | null = null;
   let error: { message: string } | null = null;
   try {
+    // How you have it needs book-format.sql; reading dates need reading-dates.sql.
+    // If either hasn't been run, save the book without those fields.
+    let extra: Record<string, unknown> = {
+      ...dates,
+      ...(format ? { format } : {}),
+    };
     ({ data, error } = await supabase
       .from("books")
-      .insert([{ ...row, ...dates }])
+      .insert([{ ...row, ...extra }])
       .select("id")
       .single());
-    if (error && /started_on|finished_on/.test(error.message)) {
+    for (let tries = 0; error && tries < 2; tries++) {
+      const message = error.message;
+      const missing = Object.keys(extra).filter((k) => message.includes(k));
+      if (!missing.length) break;
+      extra = Object.fromEntries(
+        Object.entries(extra).filter(([k]) => !missing.includes(k)),
+      );
       ({ data, error } = await supabase
         .from("books")
-        .insert([row])
+        .insert([{ ...row, ...extra }])
         .select("id")
         .single());
     }

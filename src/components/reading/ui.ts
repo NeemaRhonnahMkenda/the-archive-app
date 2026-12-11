@@ -1,10 +1,10 @@
 // src/components/reading/ui.ts
 // Shared look for the Reading page cards (solid colours, so Android shadows look right).
 
-import { colors, fonts } from "@/constants/archive";
-import { Platform, StyleSheet } from "react-native";
+import { colors, fonts, themedStyles } from "@/constants/archive";
+import { Platform } from "react-native";
 
-export const ui = StyleSheet.create({
+export const ui = themedStyles(() => ({
   card: {
     borderRadius: 26,
     backgroundColor: colors.card,
@@ -55,7 +55,7 @@ export const ui = StyleSheet.create({
     color: colors.sageDark,
     textDecorationLine: "underline",
   },
-});
+}));
 
 export const plural = (n: number, word: string, words = `${word}s`) =>
   `${n.toLocaleString()} ${n === 1 ? word : words}`;
