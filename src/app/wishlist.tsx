@@ -563,7 +563,7 @@ export default function WishlistPage() {
 
               {/* ================= Share ================= */}
               <View style={{ marginTop: 18 }}>
-                <ShareWishlistCard userId={userId} itemCount={items.length} />
+                <ShareWishlistCard userId={userId} items={items} />
               </View>
 
               {/* ================= Wishlist ================= */}

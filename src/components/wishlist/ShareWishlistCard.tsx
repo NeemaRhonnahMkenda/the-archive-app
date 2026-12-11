@@ -1,6 +1,7 @@
 // src/components/wishlist/ShareWishlistCard.tsx
-// Create, copy, share, replace or turn off your wishlist link (same as the website).
-// Links open the read-only wishlist page on the website, so people don't need the app.
+// Create, copy, share, replace or turn off your wishlist link.
+// The link opens the website's read-only wishlist page in any browser, so people don't need the app or an account.
+// "Send as a list" shares the titles as a message, for when a link isn't wanted.
 
 import { colors, fonts, tc, themedStyles } from "@/constants/archive";
 import { showAlert } from "@/lib/dialog";
@@ -9,20 +10,30 @@ import {
   rotateShare,
   setShareEnabled,
   shareUrlFor,
+  wishlistAsText,
   type ShareRow,
+  type WishlistItem,
 } from "@/lib/wishlist";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Share, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  Share,
+  Text,
+  View,
+} from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 
 export default function ShareWishlistCard({
   userId,
-  itemCount,
+  items,
 }: {
   userId: string | null;
-  itemCount: number;
+  items: Pick<WishlistItem, "title" | "author">[];
 }) {
+  const itemCount = items.length;
   const [share, setShare] = useState<ShareRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
@@ -96,15 +107,43 @@ export default function ShareWishlistCard({
   async function shareLink() {
     if (!url) return;
     try {
+      // iOS shows the link as a preview; Android puts it in the message
+      await Share.share(
+        Platform.OS === "ios"
+          ? { message: "Here are the books I'd love to read 📚", url }
+          : {
+              title: "My book wishlist",
+              message: `Here are the books I'd love to read 📚\n${url}`,
+            },
+      );
+    } catch {
+      // closed the share sheet
+    }
+  }
+
+  async function shareList() {
+    if (!itemCount) return;
+    try {
       await Share.share({
         title: "My book wishlist",
-        message: `Here are the books I'd love to read: ${url}`,
-        url,
+        message: wishlistAsText(items),
       });
     } catch {
       // closed the share sheet
     }
   }
+
+  const listButton =
+    itemCount > 0 ? (
+      <Pressable
+        onPress={shareList}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityHint="Shares the titles as a message instead of a link"
+      >
+        <Text style={styles.link}>Send as a list instead</Text>
+      </Pressable>
+    ) : null;
 
   return (
     <View style={styles.card}>
@@ -132,8 +171,8 @@ export default function ShareWishlistCard({
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Share your wishlist</Text>
           <Text style={styles.sub}>
-            Send a link when someone asks what books to get you. They don&apos;t
-            need an account, and they can only view it.
+            Send a link when someone asks what books to get you. It opens in any
+            browser: no app, account or download, and they can only view it.
           </Text>
         </View>
       </View>
@@ -179,18 +218,21 @@ export default function ShareWishlistCard({
             </Pressable>
           </View>
         ) : !url ? (
-          <Text style={styles.warn}>
-            The link is ready, but the app doesn&apos;t know the website&apos;s
-            address. Add EXPO_PUBLIC_SITE_URL to .env.
-          </Text>
+          <View style={{ gap: 10 }}>
+            <Text style={styles.warn}>
+              The link is ready, but the app doesn&apos;t know the
+              website&apos;s address. Add EXPO_PUBLIC_SITE_URL to .env.
+            </Text>
+            {listButton}
+          </View>
         ) : (
           <>
+            {/* The whole link, wrapping onto more lines if needed; tap and hold to select */}
             <View style={styles.urlBox}>
               <Text
                 style={styles.url}
-                numberOfLines={1}
                 selectable
-                ellipsizeMode="middle"
+                accessibilityLabel={`Your share link: ${url}`}
               >
                 {url}
               </Text>
@@ -227,6 +269,7 @@ export default function ShareWishlistCard({
               </Text>
             )}
             <View style={styles.links}>
+              {listButton}
               <Pressable
                 onPress={() => create(true)}
                 disabled={working}
@@ -288,9 +331,10 @@ const styles = themedStyles(() => ({
     borderColor: "rgba(15,23,42,0.1)",
     backgroundColor: colors.cream,
     paddingHorizontal: 14,
+    paddingVertical: 11,
     justifyContent: "center",
   },
-  url: { fontSize: 13.5, color: colors.slate600 },
+  url: { fontSize: 13.5, lineHeight: 20, color: colors.slate600 },
   row: { flexDirection: "row", gap: 10, marginTop: 10 },
   btnDark: {
     minHeight: 46,

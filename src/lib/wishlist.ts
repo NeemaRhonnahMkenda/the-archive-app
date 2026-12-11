@@ -287,13 +287,57 @@ export interface ShareRow {
   enabled: boolean;
 }
 
-/** Where share links point: the website, which shows the read-only wishlist */
-export const SITE_URL = (process.env.EXPO_PUBLIC_SITE_URL ?? "").replace(
-  /\/+$/,
-  "",
-);
+/**
+ * The website's address, e.g. for Family invitation emails.
+ * Set EXPO_PUBLIC_SITE_URL to change it; otherwise the live site is used.
+ */
+const DEFAULT_SITE_URL = "https://reading-tracker-taupe.vercel.app";
+export const SITE_URL = (
+  process.env.EXPO_PUBLIC_SITE_URL || DEFAULT_SITE_URL
+).replace(/\/+$/, "");
+
+/**
+ * Only a public https address can go in a share link: a link to localhost or your
+ * home network (from a dev .env) would open nothing on a friend's phone.
+ */
+function isPublicSite(url: string) {
+  try {
+    const { protocol, hostname } = new URL(url);
+    if (protocol !== "https:") return false;
+    return !(
+      hostname === "localhost" ||
+      hostname.endsWith(".local") ||
+      /^127\./.test(hostname) ||
+      /^10\./.test(hostname) ||
+      /^192\.168\./.test(hostname) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(hostname) ||
+      hostname === "0.0.0.0" ||
+      hostname === "[::1]"
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Where share links point: the live website's read-only wishlist page, even in development */
+export const SHARE_BASE_URL = isPublicSite(SITE_URL)
+  ? SITE_URL
+  : DEFAULT_SITE_URL;
+
+/** e.g. https://reading-tracker-taupe.vercel.app/share/wishlist/8-WrvnifTHXd87frxaRpKyopaFgX5LoR */
 export const shareUrlFor = (token: string) =>
-  SITE_URL ? `${SITE_URL}/share/wishlist/${token}` : "";
+  `${SHARE_BASE_URL}/share/wishlist/${encodeURIComponent(token)}`;
+
+/** The wishlist as a message, for sending without a link (WhatsApp, SMS, email) */
+export function wishlistAsText(
+  items: Pick<WishlistItem, "title" | "author">[],
+) {
+  const lines = items
+    .slice(0, 60)
+    .map((b, i) => `${i + 1}. ${b.title}${b.author ? ` by ${b.author}` : ""}`);
+  const more = items.length > 60 ? `\n…and ${items.length - 60} more` : "";
+  return `My book wishlist 📚\n\n${lines.join("\n")}${more}`;
+}
 
 export async function loadShare(userId: string) {
   const { data, error } = await supabase
