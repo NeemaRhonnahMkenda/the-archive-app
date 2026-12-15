@@ -1,3 +1,4 @@
+"use no memo"; // The widget library calls these as plain functions, so the React Compiler must skip this file
 // src/widgets/ReadingWidgets.tsx
 // The Archive's home-screen widgets (Android):
 //   - StreakWidget  (small)  your reading streak and whether you've read today
