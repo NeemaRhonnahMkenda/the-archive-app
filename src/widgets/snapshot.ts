@@ -3,21 +3,29 @@
 // (see lib/widgetData.ts), and how they read today. Kept free of database code
 // so widgets can draw quickly even when the app is closed.
 
-import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
+import { Platform } from "react-native";
 
+let probe: Promise<boolean> | null = null;
 /**
- * True only in an installed build that includes the widget library's native code.
- * False on iPhone, on the web, in Expo Go, and in builds made before widgets were added.
+ * Whether this build can draw widgets: asks the widget library's native part directly.
+ * True in an installed build with widgets; false on iPhone, the web and Expo Go.
  */
-export function widgetsAvailable() {
-  if (Platform.OS !== "android") return false;
-  try {
-    return !!(
-      TurboModuleRegistry.get("AndroidWidget") ?? NativeModules.AndroidWidget
-    );
-  } catch {
-    return false;
+export function widgetsAvailable(): Promise<boolean> {
+  if (Platform.OS !== "android") return Promise.resolve(false);
+  if (!probe) {
+    probe = (async () => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { getWidgetInfo } =
+          require("react-native-android-widget") as typeof import("react-native-android-widget");
+        await getWidgetInfo("StreakWidget");
+        return true;
+      } catch {
+        return false;
+      }
+    })();
   }
+  return probe;
 }
 
 const localDateString = (date = new Date()) => {
@@ -89,6 +97,38 @@ function kv(): KV | null {
     return require("expo-sqlite/kv-store").default as KV;
   } catch {
     return null;
+  }
+}
+
+// ---------- What happened last time (shown on the Profile page) ----------
+
+export interface WidgetStatus {
+  savedAt: string | null; // when the app last saved fresh numbers
+  drawnAt: string | null; // when a widget was last drawn
+  placed: number; // Archive widgets on the home screen at the last redraw
+  error: string | null;
+}
+const STATUS_KEY = "archive.widget.status";
+
+export function readWidgetStatus(): WidgetStatus {
+  try {
+    const raw = kv()?.getItemSync(STATUS_KEY);
+    return raw
+      ? (JSON.parse(raw) as WidgetStatus)
+      : { savedAt: null, drawnAt: null, placed: 0, error: null };
+  } catch {
+    return { savedAt: null, drawnAt: null, placed: 0, error: null };
+  }
+}
+
+export function writeWidgetStatus(patch: Partial<WidgetStatus>) {
+  try {
+    kv()?.setItemSync(
+      STATUS_KEY,
+      JSON.stringify({ ...readWidgetStatus(), ...patch }),
+    );
+  } catch {
+    // ignore
   }
 }
 

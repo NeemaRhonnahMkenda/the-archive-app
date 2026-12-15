@@ -14,6 +14,7 @@ import {
     WIDGET_NAMES,
     widgetsAvailable,
     writeSnapshot,
+    writeWidgetStatus,
 } from "@/widgets/snapshot";
 import { Platform } from "react-native";
 
@@ -22,8 +23,10 @@ import { Platform } from "react-native";
 // ============================================================
 
 /** Loads your latest numbers, saves them for the widgets and redraws any widgets on the home screen */
-export async function syncWidgets(userId: string | null) {
-  if (Platform.OS !== "android") return;
+export async function syncWidgets(
+  userId: string | null,
+): Promise<{ placed: number; error: string | null }> {
+  if (Platform.OS !== "android") return { placed: 0, error: null };
   if (!userId) {
     writeSnapshot(EMPTY_SNAPSHOT);
     return redrawWidgets();
@@ -68,15 +71,22 @@ export async function syncWidgets(userId: string | null) {
       expectedByNow: g ? g.expected : null,
       finishedAllTime: finished.count ?? 0,
     });
-    await redrawWidgets();
+    writeWidgetStatus({ savedAt: new Date().toISOString() });
+    return await redrawWidgets();
   } catch (e) {
-    console.warn("Widgets couldn't update:", (e as Error).message);
+    const error = (e as Error).message;
+    console.warn("Widgets couldn't update:", error);
+    writeWidgetStatus({ error });
+    return { placed: 0, error };
   }
 }
 
 /** Redraws every Archive widget on the home screen from the saved snapshot */
-export async function redrawWidgets() {
-  if (!widgetsAvailable()) return;
+export async function redrawWidgets(): Promise<{
+  placed: number;
+  error: string | null;
+}> {
+  if (!(await widgetsAvailable())) return { placed: 0, error: null };
   try {
     // Loaded only on Android, where the widget library exists
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -85,16 +95,32 @@ export async function redrawWidgets() {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { renderArchiveWidget } =
       require("@/widgets/ReadingWidgets") as typeof import("@/widgets/ReadingWidgets");
+    let missing = 0;
+    let drawn = 0;
     await Promise.all(
       WIDGET_NAMES.map((name) =>
         requestWidgetUpdate({
           widgetName: name,
-          renderWidget: (info) => renderArchiveWidget(name, info),
-          widgetNotFound: () => {}, // not on the home screen: nothing to do
+          renderWidget: (info) => {
+            drawn++;
+            return renderArchiveWidget(name, info);
+          },
+          widgetNotFound: () => {
+            missing++; // not on the home screen: nothing to do
+          },
         }),
       ),
     );
-  } catch {
-    // widget library not in this build (e.g. Expo Go)
+    writeWidgetStatus({
+      placed: drawn,
+      drawnAt: drawn ? new Date().toISOString() : undefined,
+      error: null,
+    });
+    void missing;
+    return { placed: drawn, error: null };
+  } catch (e) {
+    const error = (e as Error).message;
+    writeWidgetStatus({ error });
+    return { placed: 0, error };
   }
 }
