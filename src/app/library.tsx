@@ -25,6 +25,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { BarcodeGlyph, useAddBook } from "@/components/add/AddBookSheet";
 import PendingBooksCard from "@/components/add/PendingBooksCard";
 import Glow from "@/components/Glow";
+import GoalSummaryCard from "@/components/goals/GoalSummaryCard";
 import BookCard from "@/components/library/BookCard";
 import LibraryStatsCard from "@/components/library/LibraryStatsCard";
 import SortSheet from "@/components/library/SortSheet";
@@ -316,6 +317,14 @@ export default function Library() {
             <LibraryStatsCard stats={stats} />
           </Animated.View>
         )}
+
+        {/* This year's reading goal: progress ring, pace and next step (opens Goals) */}
+        <Animated.View
+          entering={FadeInDown.delay(160).duration(450)}
+          style={{ marginTop: 14 }}
+        >
+          <GoalSummaryCard userId={userId} />
+        </Animated.View>
 
         {/* Search */}
         <View style={styles.search}>

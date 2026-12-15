@@ -26,11 +26,11 @@ import { View } from "react-native";
 
 import { AddBookProvider } from "@/components/add/AddBookSheet";
 import DialogHost from "@/components/dialog/DialogHost";
+import ReminderHost from "@/components/notifications/ReminderHost";
 import { bg, colors, getScheme, setScheme } from "@/constants/archive";
 import { goToMainPage, useBackToExit } from "@/lib/nav";
 import { supabase } from "@/lib/supabase";
 import { useResolvedScheme } from "@/lib/theme";
-
 SplashScreen.preventAutoHideAsync();
 
 // Pages anyone can see without signing in
@@ -122,6 +122,7 @@ export default function RootLayout() {
           />
         </Stack>
         <DialogHost />
+        <ReminderHost userId={session?.user.id ?? null} />
       </AddBookProvider>
     </View>
   );

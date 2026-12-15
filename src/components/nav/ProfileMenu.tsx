@@ -57,6 +57,13 @@ export const PAGES: Page[] = [
     ready: true,
   },
   {
+    href: "/goals",
+    label: "Goals",
+    hint: "Your reading targets and plan",
+    icon: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 17a5 5 0 100-10 5 5 0 000 10zM12 13a1 1 0 100-2 1 1 0 000 2z",
+    ready: true,
+  },
+  {
     href: "/family",
     label: "Family",
     hint: "Shared shelves and readers",

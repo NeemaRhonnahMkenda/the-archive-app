@@ -16,6 +16,7 @@ export const MAIN_PAGES = [
   "/reading",
   "/wishlist",
   "/diary",
+  "/goals",
   "/family",
   "/profile",
 ] as const;

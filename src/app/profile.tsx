@@ -28,6 +28,7 @@ import ProfileMenu from "@/components/nav/ProfileMenu";
 import AppearanceCard from "@/components/profile/AppearanceCard";
 import AvatarSheet from "@/components/profile/AvatarSheet";
 import PasswordField from "@/components/profile/PasswordField";
+import RemindersCard from "@/components/profile/RemindersCard";
 import UserAvatar from "@/components/profile/UserAvatar";
 import { bd, bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import { showAlert } from "@/lib/dialog";
@@ -771,6 +772,7 @@ export default function ProfilePage() {
                     {publicProfile}
                     {password}
                     <AppearanceCard />
+                    <RemindersCard userId={user?.id ?? null} />
                     {session}
                   </View>
                 </View>
@@ -780,6 +782,7 @@ export default function ProfilePage() {
                   {publicProfile}
                   {password}
                   <AppearanceCard />
+                  <RemindersCard userId={user?.id ?? null} />
                   {session}
                 </View>
               )}
