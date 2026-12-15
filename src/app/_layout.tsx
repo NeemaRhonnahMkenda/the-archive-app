@@ -27,6 +27,7 @@ import { View } from "react-native";
 import { AddBookProvider } from "@/components/add/AddBookSheet";
 import DialogHost from "@/components/dialog/DialogHost";
 import ReminderHost from "@/components/notifications/ReminderHost";
+import WidgetHost from "@/components/widgets/WidgetHost";
 import { bg, colors, getScheme, setScheme } from "@/constants/archive";
 import { goToMainPage, useBackToExit } from "@/lib/nav";
 import { supabase } from "@/lib/supabase";
@@ -123,6 +124,7 @@ export default function RootLayout() {
         </Stack>
         <DialogHost />
         <ReminderHost userId={session?.user.id ?? null} />
+        <WidgetHost userId={session?.user.id ?? null} />
       </AddBookProvider>
     </View>
   );

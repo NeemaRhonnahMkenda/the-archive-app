@@ -3,6 +3,7 @@
 // Mirrors the website's profile page, plus: camera or library with a square crop,
 // a shelf summary, undo for username edits, and "Sign out everywhere".
 
+import WidgetsCard from "@/components/profile/WidgetsCard";
 import { goToMainPage } from "@/lib/nav";
 import type { User } from "@supabase/supabase-js";
 import { LinearGradient } from "expo-linear-gradient";
@@ -773,6 +774,7 @@ export default function ProfilePage() {
                     {password}
                     <AppearanceCard />
                     <RemindersCard userId={user?.id ?? null} />
+                    <WidgetsCard userId={user?.id ?? null} />
                     {session}
                   </View>
                 </View>
@@ -783,6 +785,7 @@ export default function ProfilePage() {
                   {password}
                   <AppearanceCard />
                   <RemindersCard userId={user?.id ?? null} />
+                  <WidgetsCard userId={user?.id ?? null} />
                   {session}
                 </View>
               )}
