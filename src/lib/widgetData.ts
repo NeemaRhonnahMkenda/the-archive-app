@@ -34,7 +34,7 @@ export async function syncWidgets(
   try {
     const today = localDateString();
     const year = Number(today.slice(0, 4));
-    const [stats, goals, progress, finished] = await Promise.all([
+    const [stats, goals, progress, finished, recent] = await Promise.all([
       fetchReadingStats(today).catch(() => null),
       loadGoals(userId).catch(() => []),
       loadProgress(year).catch(() => null),
@@ -43,6 +43,12 @@ export async function syncWidgets(
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
         .eq("status", "finished"),
+      supabase
+        .from("reading_sessions")
+        .select("book_id, end_page, session_date")
+        .eq("user_id", userId)
+        .order("session_date", { ascending: false })
+        .limit(60),
     ]);
     const goal = goals.find((g) => g.year === year) ?? null;
     const g = goal && progress ? computeProgress(goal, progress, today) : null;
@@ -55,6 +61,34 @@ export async function syncWidgets(
         (best, d) => (!best || d.date > best.date ? d : best),
         null,
       );
+
+    // The book you're reading now: of the books on your "Reading" shelf, the one read most recently
+    const sessions = (recent.data ?? []) as {
+      book_id: string;
+      end_page: number | null;
+      session_date: string;
+    }[];
+    const shelf = progress?.reading_now ?? [];
+    const latest = sessions.find((s) => shelf.some((b) => b.id === s.book_id));
+    const current =
+      (latest && shelf.find((b) => b.id === latest.book_id)) ??
+      shelf[0] ??
+      null;
+    const page = current
+      ? sessions
+          .filter((s) => s.book_id === current.id && s.end_page != null)
+          .reduce((m, s) => Math.max(m, s.end_page ?? 0), 0) || null
+      : null;
+
+    const twoWeeksAgo = new Date();
+    twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
+    const readDays = days
+      .filter(
+        (d) =>
+          (d.minutes > 0 || d.pages > 0 || d.sessions > 0 || d.notes > 0) &&
+          d.date >= localDateString(twoWeeksAgo),
+      )
+      .map((d) => d.date);
 
     writeSnapshot({
       signedIn: true,
@@ -70,6 +104,16 @@ export async function syncWidgets(
       goalStatus: g?.status ?? null,
       expectedByNow: g ? g.expected : null,
       finishedAllTime: finished.count ?? 0,
+      readDays,
+      currentBook: current
+        ? {
+            id: current.id,
+            title: current.title,
+            author: current.author,
+            pages: current.pages,
+            page,
+          }
+        : null,
     });
     writeWidgetStatus({ savedAt: new Date().toISOString() });
     return await redrawWidgets();

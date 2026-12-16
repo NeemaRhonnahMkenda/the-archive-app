@@ -54,6 +54,16 @@ export interface WidgetSnapshot {
   goalStatus: "ahead" | "on_track" | "behind" | "done" | "not_started" | null;
   expectedByNow: number | null;
   finishedAllTime: number;
+  /** Days with reading in the last two weeks (YYYY-MM-DD), for the week of flames */
+  readDays: string[];
+  /** The book you're reading now (the one you read most recently) */
+  currentBook: {
+    id: string;
+    title: string;
+    author: string | null;
+    pages: number | null;
+    page: number | null;
+  } | null;
 }
 
 export const EMPTY_SNAPSHOT: WidgetSnapshot = {
@@ -70,6 +80,8 @@ export const EMPTY_SNAPSHOT: WidgetSnapshot = {
   goalStatus: null,
   expectedByNow: null,
   finishedAllTime: 0,
+  readDays: [],
+  currentBook: null,
 };
 
 // ============================================================
@@ -132,6 +144,39 @@ export function writeWidgetStatus(patch: Partial<WidgetStatus>) {
   }
 }
 
+// ---------- Widget-only state (which tab, which tip), changed by tapping the widget ----------
+
+export interface WidgetUiState {
+  tab: "streak" | "goal";
+  tip: number;
+  /** When Archie was last tapped for a tip (ms) */
+  tipAt?: number;
+}
+const UI_KEY = "archive.widget.ui";
+
+export function readWidgetUi(): WidgetUiState {
+  try {
+    const raw = kv()?.getItemSync(UI_KEY);
+    return raw
+      ? {
+          tab: "streak",
+          tip: 0,
+          ...(JSON.parse(raw) as Partial<WidgetUiState>),
+        }
+      : { tab: "streak", tip: 0 };
+  } catch {
+    return { tab: "streak", tip: 0 };
+  }
+}
+
+export function writeWidgetUi(patch: Partial<WidgetUiState>) {
+  try {
+    kv()?.setItemSync(UI_KEY, JSON.stringify({ ...readWidgetUi(), ...patch }));
+  } catch {
+    // ignore
+  }
+}
+
 export function readSnapshot(): WidgetSnapshot {
   try {
     const raw = kv()?.getItemSync(KEY);
@@ -182,7 +227,36 @@ export function widgetView(s: WidgetSnapshot, today = localDateString()) {
     status = diff >= 1 ? "ahead" : diff <= -1 ? "behind" : "on_track";
   } else if (target && booksThisYear >= target) status = "done";
 
+  // This week, Monday to Sunday: which days you read
+  const now = new Date(`${today}T00:00:00`);
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  const read = new Set(s.readDays ?? []);
+  if (s.lastReadDate) read.add(s.lastReadDate);
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const key = localDateString(d);
+    return {
+      label: "MTWTFSS"[i],
+      read: read.has(key),
+      today: key === today,
+      future: key > today,
+    };
+  });
+
+  const book = s.currentBook;
+  const bookProgress =
+    book && book.pages && book.page
+      ? Math.min(book.page / book.pages, 1)
+      : null;
+
   return {
+    week,
+    daysReadThisWeek: week.filter((d) => d.read).length,
+    currentBook: book,
+    bookProgress,
+    longestStreak: s.longestStreak,
     signedIn: s.signedIn,
     streak,
     readToday,

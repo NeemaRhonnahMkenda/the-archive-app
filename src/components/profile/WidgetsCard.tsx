@@ -13,9 +13,9 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
 const WIDGETS: { name: WidgetName; title: string; hint: string; w: number; h: number }[] = [
-  { name: "ReadingWidget", title: "Reading", hint: "Goal ring, streak, books and today's minutes", w: 300, h: 140 },
-  { name: "GoalWidget", title: "Goal", hint: "This year's goal and your pace", w: 150, h: 150 },
-  { name: "StreakWidget", title: "Streak", hint: "Your streak and whether you've read today", w: 150, h: 150 },
+  { name: "ReadingWidget", title: "Reading", hint: "Switch between Streak and Goal on the widget, tap Archie for tips, and log or continue your book", w: 320, h: 170 },
+  { name: "StreakWidget", title: "Streak", hint: "Archie, your streak, a live message and this week's flames", w: 170, h: 170 },
+  { name: "GoalWidget", title: "Goal", hint: "Your goal ring, your pace and a Log reading button", w: 170, h: 170 },
 ];
 
 const when = (iso: string | null) => {
@@ -153,8 +153,8 @@ const styles = themedStyles(() => ({
   statusMeta: { fontSize: 12.5, lineHeight: 17, color: colors.slate500 },
   error: { marginTop: 4, fontSize: 12.5, lineHeight: 17, color: "#a14e43" },
   row: { gap: 14, paddingHorizontal: 20, paddingTop: 16 },
-  item: { width: 300, maxWidth: 300 },
-  preview: { alignItems: "flex-start", minHeight: 150, justifyContent: "center" },
+  item: { width: 320, maxWidth: 320 },
+  preview: { alignItems: "flex-start", minHeight: 170, justifyContent: "center" },
   title: { marginTop: 10, fontSize: 15, fontWeight: "700", color: colors.navy },
   hint: { marginTop: 2, fontSize: 12.5, lineHeight: 17, color: colors.slate500 },
   btn: { marginTop: 10, alignSelf: "flex-start", minHeight: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: colors.navy, justifyContent: "center" },
