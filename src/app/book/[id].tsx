@@ -1,6 +1,7 @@
 // src/app/book/[id].tsx
 // One book: cover, status journey, reading dates, rating, then your reading journal and final review.
 // Mirrors the website's book page (src/app/library/[bookId]/page.tsx).
+import BookExtras from "@/components/book/BookExtras";
 import { celebrateFinished } from "@/lib/celebrate";
 import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import {
