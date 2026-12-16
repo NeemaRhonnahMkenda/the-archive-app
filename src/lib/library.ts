@@ -25,6 +25,7 @@ export interface Book {
   status: string | null;
   created_at: string;
   pages: number | null;
+  moods?: string[] | null; // mood tags (needs book-moods.sql)
 }
 
 // One light row per book, for the stats and filter counts
@@ -35,6 +36,7 @@ export interface Facet {
   pages: number | null;
   created_at: string;
   finished_year: number | null;
+  moods: string[];
 }
 
 // ============================================================
@@ -122,6 +124,7 @@ export async function fetchBooksPage(opts: {
   status: StatusFilter;
   sort: SortKey;
   from: number;
+  mood?: string | null; // only books tagged with this mood (needs book-moods.sql)
 }) {
   let query = supabase
     .from("books")
@@ -129,6 +132,7 @@ export async function fetchBooksPage(opts: {
     .eq("user_id", opts.userId);
 
   if (opts.status !== "all") query = query.eq("status", opts.status);
+  if (opts.mood) query = query.contains("moods", [opts.mood]);
 
   const pattern = toSearchPattern(opts.search);
   if (pattern)
@@ -158,17 +162,26 @@ export async function fetchBooksPage(opts: {
 }
 
 export async function fetchFacets(userId: string): Promise<Facet[]> {
-  const [books, reviews] = await Promise.all([
+  const facetQuery = (withMoods: boolean) =>
     supabase
       .from("books")
-      .select("id, status, author, pages, created_at")
-      .eq("user_id", userId),
+      .select(
+        withMoods
+          ? "id, status, author, pages, created_at, moods"
+          : "id, status, author, pages, created_at",
+      )
+      .eq("user_id", userId);
+  let [books, reviews] = await Promise.all([
+    facetQuery(true),
     // Finishing dates live on reviews; they show how long you've really been reading
     supabase
       .from("book_reviews")
       .select("book_id, finished_year")
       .eq("user_id", userId),
   ]);
+  // Mood tags need book-moods.sql; until it's run, load without them
+  if (books.error && /moods/.test(books.error.message))
+    books = await facetQuery(false);
   if (books.error) throw books.error;
 
   const finished = new Map<string, number | null>();
@@ -178,8 +191,13 @@ export async function fetchFacets(userId: string): Promise<Facet[]> {
   }[])
     finished.set(r.book_id, r.finished_year);
 
-  return ((books.data ?? []) as Omit<Facet, "finished_year">[]).map((b) => ({
+  return (
+    (books.data ?? []) as unknown as (Omit<Facet, "finished_year" | "moods"> & {
+      moods?: string[] | null;
+    })[]
+  ).map((b) => ({
     ...b,
+    moods: b.moods ?? [],
     finished_year: finished.get(b.id) ?? null,
   }));
 }
@@ -240,6 +258,8 @@ export interface LibraryStats {
   pages: number;
   readingSince: { year: number; basis: "finished" | "added" } | null;
   topAuthor: { name: string; count: number } | null;
+  /** Books per mood tag */
+  moodCounts: Record<string, number>;
 }
 
 export function computeStats(facets: Facet[]): LibraryStats {
@@ -254,8 +274,10 @@ export function computeStats(facets: Facet[]): LibraryStats {
   let pages = 0;
   const authors = new Map<string, number>();
   const finishedYears: number[] = [];
+  const moodCounts: Record<string, number> = {};
 
   for (const f of facets) {
+    for (const m of f.moods) moodCounts[m] = (moodCounts[m] ?? 0) + 1;
     const s = normaliseStatus(f.status);
     counts[s] += 1;
     if (s === "finished") {
@@ -286,6 +308,7 @@ export function computeStats(facets: Facet[]): LibraryStats {
     pages,
     readingSince,
     topAuthor: top && top[1] > 1 ? { name: top[0], count: top[1] } : null,
+    moodCounts,
   };
 }
 
@@ -294,7 +317,7 @@ export function computeStats(facets: Facet[]): LibraryStats {
 // ============================================================
 
 export type BookPatch = { id: string } & Partial<
-  Pick<Book, "status" | "custom_cover_path">
+  Pick<Book, "status" | "custom_cover_path" | "moods">
 >;
 const bookListeners = new Set<(patch: BookPatch) => void>();
 

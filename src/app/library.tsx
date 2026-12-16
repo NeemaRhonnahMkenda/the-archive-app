@@ -1,6 +1,7 @@
 // src/app/library.tsx
-// My Library: your books as a grid of covers, with stats, search, shelf filters and sorting.
-// Same data as the website's Library page.
+// My Library: your books as a grid of covers, with stats, search, shelf and mood filters and sorting.
+// Archie greets you at the top, helps you pick your next read, and nudges the books
+// that have waited longest. Same data as the website's Library page.
 
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -24,9 +25,12 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 import { BarcodeGlyph, useAddBook } from "@/components/add/AddBookSheet";
 import PendingBooksCard from "@/components/add/PendingBooksCard";
+import Archie from "@/components/archie/Archie";
 import Glow from "@/components/Glow";
 import GoalSummaryCard from "@/components/goals/GoalSummaryCard";
+import ArchieGreeting from "@/components/library/ArchieGreeting";
 import BookCard from "@/components/library/BookCard";
+import DiscoverSection from "@/components/library/DiscoverSection";
 import LibraryStatsCard from "@/components/library/LibraryStatsCard";
 import SortSheet from "@/components/library/SortSheet";
 import ProfileMenu from "@/components/nav/ProfileMenu";
@@ -48,6 +52,7 @@ import {
   type SortKey,
   type StatusFilter,
 } from "@/lib/library";
+import { moodMeta, MOODS } from "@/lib/moods";
 import { supabase } from "@/lib/supabase";
 
 const SIDE = 20; // screen padding
@@ -116,6 +121,7 @@ export default function Library() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState(""); // debounced
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [mood, setMood] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("newest");
   const [sortOpen, setSortOpen] = useState(false);
 
@@ -152,6 +158,7 @@ export default function Library() {
           search,
           status,
           sort,
+          mood,
           from: 0,
         });
         await signCovers(page);
@@ -168,7 +175,7 @@ export default function Library() {
         if (id === requestId.current) setLoading(false);
       }
     },
-    [search, status, sort],
+    [search, status, sort, mood],
   );
 
   // First load, and whenever search, shelf or sort changes
@@ -192,14 +199,15 @@ export default function Library() {
             .filter(
               (b) =>
                 b.id !== patch.id ||
-                status === "all" ||
-                !patch.status ||
-                normaliseStatus(patch.status) === status,
+                ((status === "all" ||
+                  !patch.status ||
+                  normaliseStatus(patch.status) === status) &&
+                  (!mood || !patch.moods || patch.moods.includes(mood))),
             ),
         );
         if (userId) loadStats(userId);
       }),
-    [userId, status, loadStats],
+    [userId, status, mood, loadStats],
   );
 
   // A book added from the "Add a book" sheet (here or from the menu): reload the first page and the numbers
@@ -223,6 +231,7 @@ export default function Library() {
         search,
         status,
         sort,
+        mood,
         from: books.length,
       });
       await signCovers(page);
@@ -250,7 +259,13 @@ export default function Library() {
     router.push({ pathname: "/book/[id]", params: { id: book.id } });
   }, []);
 
-  const filtered = !!search || status !== "all";
+  const filtered = !!search || status !== "all" || !!mood;
+  const clearFilters = useCallback(() => {
+    setSearchInput("");
+    setStatus("all");
+    setMood(null);
+  }, []);
+  const anyMoods = !!stats && Object.values(stats.moodCounts).some((n) => n > 0);
   const sortLabel = SORT_OPTIONS.find((o) => o.value === sort)?.label ?? "Sort";
 
   // Passed as an element (not a component) so the search box keeps focus while you type
@@ -262,9 +277,9 @@ export default function Library() {
           <Text style={styles.title} accessibilityRole="header">
             My Library
           </Text>
-          <Text style={styles.lead}>
-            Every book you own, are reading, or want next.
-          </Text>
+
+          {/* Archie: his mood follows your day; tap him for facts and tips */}
+          <ArchieGreeting userId={userId} stats={stats} />
 
           {/* Add a book: scan the barcode or type the ISBN */}
           <View style={styles.addRow}>
@@ -325,6 +340,9 @@ export default function Library() {
         >
           <GoalSummaryCard userId={userId} />
         </Animated.View>
+
+        {/* What should I read next? and books waiting the longest (hidden while filtering) */}
+        {!filtered && <DiscoverSection userId={userId} />}
 
         {/* Search */}
         <View style={styles.search}>
@@ -393,6 +411,38 @@ export default function Library() {
           })}
         </ScrollView>
 
+        {/* Moods you've tagged (on a book's page) */}
+        {anyMoods && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.chips, { paddingTop: 8 }]}
+            style={{ marginHorizontal: -SIDE }}
+          >
+            {MOODS.filter((m) => (stats?.moodCounts[m.value] ?? 0) > 0 || mood === m.value).map(
+              (m) => {
+                const active = mood === m.value;
+                return (
+                  <Pressable
+                    key={m.value}
+                    onPress={() => setMood(active ? null : m.value)}
+                    style={[styles.chip, styles.moodChip, active && styles.moodChipActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`${m.label} books`}
+                  >
+                    <Text style={styles.moodEmoji}>{m.emoji}</Text>
+                    <Text style={[styles.chipText, active && styles.moodTextActive]}>
+                      {m.label}
+                      {`  ${stats?.moodCounts[m.value] ?? 0}`}
+                    </Text>
+                  </Pressable>
+                );
+              },
+            )}
+          </ScrollView>
+        )}
+
         <View style={styles.resultRow}>
           <Text style={styles.resultText}>
             {loading
@@ -419,6 +469,8 @@ export default function Library() {
       stats,
       searchInput,
       status,
+      mood,
+      anyMoods,
       loading,
       filtered,
       books.length,
@@ -447,6 +499,8 @@ export default function Library() {
     if (error) {
       return (
         <View style={styles.empty}>
+          <Archie mood="worried" size={84} />
+          <Text style={styles.emptyTitle}>Archie can&apos;t reach your shelves</Text>
           <Text style={styles.emptyText}>{error}</Text>
           <Pressable onPress={refresh} style={styles.emptyButton}>
             <Text style={styles.emptyButtonText}>Try again</Text>
@@ -455,21 +509,19 @@ export default function Library() {
       );
     }
     if (filtered) {
+      const moodLabel = mood ? moodMeta(mood)?.label.toLowerCase() : null;
       return (
         <View style={styles.empty}>
+          <Archie mood="sleepy" size={84} />
           <Text style={styles.emptyTitle}>Nothing matches</Text>
           <Text style={styles.emptyText}>
             {search
-              ? `No books match "${search}"${status !== "all" ? " on this shelf" : ""}.`
-              : "No books on this shelf yet."}
+              ? `Archie looked everywhere, but no books match "${search}"${status !== "all" || mood ? " with these filters" : ""}.`
+              : moodLabel
+                ? `No ${moodLabel} books${status !== "all" ? " on this shelf" : ""} yet. Tag moods on a book's page.`
+                : "No books on this shelf yet."}
           </Text>
-          <Pressable
-            onPress={() => {
-              setSearchInput("");
-              setStatus("all");
-            }}
-            style={styles.emptyButton}
-          >
+          <Pressable onPress={clearFilters} style={styles.emptyButton}>
             <Text style={styles.emptyButtonText}>Show all books</Text>
           </Pressable>
         </View>
@@ -477,10 +529,11 @@ export default function Library() {
     }
     return (
       <View style={styles.empty}>
+        <Archie mood="happy" size={96} />
         <Text style={styles.emptyTitle}>Your shelves are empty</Text>
         <Text style={styles.emptyText}>
-          Scan the barcode on the back of a book, or type its ISBN, and
-          it&apos;ll appear here.
+          Hi, I&apos;m Archie! Scan the barcode on the back of a book, or type
+          its ISBN, and I&apos;ll put it on your shelf.
         </Text>
         <Pressable
           onPress={() => addBook.open("scan")}
@@ -609,7 +662,6 @@ const styles = themedStyles(() => ({
     lineHeight: 44,
     color: colors.navy,
   },
-  lead: { marginTop: 4, fontSize: 15, color: colors.slate600 },
   addRow: { flexDirection: "row", gap: 10, marginTop: 16 },
   addBtn: {
     minHeight: 46,
@@ -695,6 +747,14 @@ const styles = themedStyles(() => ({
   chipDot: { width: 7, height: 7, borderRadius: 4 },
   chipText: { fontSize: 13, fontWeight: "500", color: colors.slate600 },
   chipTextActive: { color: colors.cream, fontWeight: "600" },
+  moodChip: { height: 34, paddingHorizontal: 12, gap: 5 },
+  moodChipActive: {
+    backgroundColor: colors.sageSoft,
+    borderColor: colors.sage,
+    borderWidth: 1.5,
+  },
+  moodEmoji: { fontSize: 14 },
+  moodTextActive: { color: colors.sageDark, fontWeight: "700" },
 
   resultRow: {
     flexDirection: "row",

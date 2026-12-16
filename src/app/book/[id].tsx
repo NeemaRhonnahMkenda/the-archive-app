@@ -1,7 +1,7 @@
 // src/app/book/[id].tsx
 // One book: cover, status journey, reading dates, rating, then your reading journal and final review.
 // Mirrors the website's book page (src/app/library/[bookId]/page.tsx).
-
+import { celebrateFinished } from "@/lib/celebrate";
 import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import {
   Component,
@@ -329,18 +329,29 @@ export default function BookPage() {
       setBook((cur) =>
         cur
           ? {
-              ...cur,
-              status: previous.status,
-              started_on: previous.started_on,
-              finished_on: previous.finished_on,
-            }
+            ...cur,
+            status: previous.status,
+            started_on: previous.started_on,
+            finished_on: previous.finished_on,
+          }
           : cur,
       );
       showToast("error", "The status couldn't be changed. Try again.");
       return;
     }
     emitBookChange({ id: book.id, status: next });
-    showToast("success", STATUS_TOAST[next]);
+    if (next === "finished") {
+      // Confetti, Archie and "Book 24 of 50 this year"
+      celebrateFinished({
+        bookId: book.id,
+        title: book.title,
+        author: book.author,
+        coverSources: sources,
+        onRate: review ? undefined : () => openTab("review"),
+      });
+    } else {
+      showToast("success", STATUS_TOAST[next]);
+    }
   }
 
   async function saveDate(field: "started_on" | "finished_on", value: string) {
@@ -758,7 +769,7 @@ export default function BookPage() {
                   }
                 >
                   {savingStatus === "did_not_finish" ||
-                  (isDnf && savingStatus === "reading") ? (
+                    (isDnf && savingStatus === "reading") ? (
                     <ActivityIndicator size="small" color={tc(colors.navy)} />
                   ) : (
                     <View style={styles.clayDot} />
@@ -801,6 +812,18 @@ export default function BookPage() {
               )}
             </View>
           </Animated.View>
+
+          {/* Mood tags, genres and "Similar on your shelf" */}
+          {userId && (
+            <BookExtras
+              key={book.id}
+              bookId={book.id}
+              userId={userId}
+              title={book.title}
+              author={book.author}
+              showToast={showToast}
+            />
+          )}
 
           {/* ================= Tabs ================= */}
           <View
