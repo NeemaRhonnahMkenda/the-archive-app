@@ -4,6 +4,7 @@
 // Signed out: library pages send you back to the landing page.
 // Light / dark: the whole app re-draws in the new mode (ThemeGate), and pop-ups come from <DialogHost />.
 import CelebrationHost from "@/components/celebrate/CelebrationHost";
+import FamilyHost from "@/components/family/FamilyHost";
 import {
   PlayfairDisplay_400Regular,
   PlayfairDisplay_600SemiBold,
@@ -126,6 +127,7 @@ export default function RootLayout() {
         <ReminderHost userId={session?.user.id ?? null} />
         <WidgetHost userId={session?.user.id ?? null} />
         <CelebrationHost />
+        <FamilyHost userId={session?.user.id ?? null} />
       </AddBookProvider>
     </View>
   );

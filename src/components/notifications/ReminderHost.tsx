@@ -25,7 +25,7 @@ if (supported) {
   });
 }
 
-const ALLOWED = new Set(["/diary", "/goals", "/reading", "/library", "/profile"]);
+const ALLOWED = new Set(["/diary", "/goals", "/reading", "/library", "/profile", "/family"]);
 
 function openFrom(response: Notifications.NotificationResponse | null) {
   const url = response?.notification.request.content.data?.url;

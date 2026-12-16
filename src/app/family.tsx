@@ -1,7 +1,11 @@
 // src/app/family.tsx
 // Family library: everyone keeps their own shelves; here you see every book the family owns.
-// Filter by person or status, search, tap a book to see whose it is, invite people.
-// Mirrors the website's family page. Phones: one column. Tablets: shelves with a sidebar.
+// Three tabs:
+//   Together: Archie's family greeting, who's reading now, cheers, the feed, challenge,
+//             book club, read-along nights, this week's titles, badges and the monthly wrap
+//   Share:    recommendations, lending, gift ideas from wishlists, taste match
+//   Shelves:  family stats, overlap finder, and the shared shelves (filter, search, invite)
+// Phones: one column. Tablets: shelves with a sidebar.
 
 import { goToMainPage } from "@/lib/nav";
 import { router } from "expo-router";
@@ -27,6 +31,9 @@ import BookPeekSheet from "@/components/family/BookPeekSheet";
 import FamilyBookCard from "@/components/family/FamilyBookCard";
 import InviteCard from "@/components/family/InviteCard";
 import MembersCard from "@/components/family/MembersCard";
+import ShareTab from "@/components/family/fun/ShareTab";
+import ShelvesExtras from "@/components/family/fun/ShelvesExtras";
+import TogetherTab from "@/components/family/fun/TogetherTab";
 import ProfileMenu from "@/components/nav/ProfileMenu";
 import { bd, bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import {
@@ -43,6 +50,7 @@ import {
   type FamilyBook,
   type FamilyData,
 } from "@/lib/family";
+import { requestLoan } from "@/lib/familyFun";
 import { onBookChange, onLibraryChange } from "@/lib/library";
 import { supabase } from "@/lib/supabase";
 import {
@@ -57,6 +65,13 @@ const GAP = 14;
 const MAX_WIDTH = 1180;
 const WIDE = 960; // sidebar from here
 const SIDEBAR = 330;
+
+type Tab = "together" | "share" | "shelves";
+const TABS: { id: Tab; label: string; emoji: string }[] = [
+  { id: "together", label: "Together", emoji: "✨" },
+  { id: "share", label: "Share", emoji: "🤝" },
+  { id: "shelves", label: "Shelves", emoji: "📚" },
+];
 
 const keysOf = (b: FamilyBook): BookKeys => ({
   isbn13: b.isbn_13,
@@ -97,10 +112,18 @@ export default function FamilyPage() {
   // Book preview
   const [peek, setPeek] = useState<FamilyBook | null>(null);
   const [adding, setAdding] = useState(false);
+  const [borrowing, setBorrowing] = useState(false);
+
+  // Tabs; refreshKey tells the Together and Share tabs to reload on pull-to-refresh
+  const [tab, setTab] = useState<Tab>("together");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [toast, setToast] = useState<ToastState>(null);
-  const showToast = (type: "success" | "error", message: string) =>
-    setToast({ type, message, key: Date.now() });
+  const showToast = useCallback(
+    (type: "success" | "error", message: string) =>
+      setToast({ type, message, key: Date.now() }),
+    [],
+  );
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const inviteInput = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -178,6 +201,7 @@ export default function FamilyPage() {
   function refresh() {
     if (!userId) return;
     setRefreshing(true);
+    setRefreshKey((k) => k + 1);
     load(userId, true);
   }
 
@@ -194,7 +218,11 @@ export default function FamilyPage() {
     () => buildMemberMeta(members, userId),
     [members, userId],
   );
-  const metaFor = (id: string) => meta[id] ?? FALLBACK_META;
+  const metaFor = useCallback(
+    (id: string) => meta[id] ?? FALLBACK_META,
+    [meta],
+  );
+  const memberIds = useMemo(() => members.map((m) => m.user_id), [members]);
   const profileIncomplete =
     !!userId &&
     !!family &&
@@ -309,6 +337,12 @@ export default function FamilyPage() {
   }
 
   function jumpToInvite() {
+    // The invite card lives on the Shelves tab
+    if (tab !== "shelves") {
+      setTab("shelves");
+      setTimeout(jumpToInvite, 350);
+      return;
+    }
     if (!wide)
       scrollRef.current?.scrollTo({
         y: Math.max(
@@ -349,6 +383,22 @@ export default function FamilyPage() {
       showToast("error", (e as Error).message);
     } finally {
       setAdding(false);
+    }
+  }
+
+  async function borrowPeek(book: FamilyBook) {
+    setBorrowing(true);
+    try {
+      await requestLoan(book.id, null);
+      setPeek(null);
+      showToast(
+        "success",
+        `Asked ${metaFor(book.user_id).name.replace(/^@/, "")} to borrow “${book.title}”. You'll see it under Share.`,
+      );
+    } catch (e) {
+      showToast("error", (e as Error).message);
+    } finally {
+      setBorrowing(false);
     }
   }
 
@@ -744,6 +794,13 @@ export default function FamilyPage() {
 
   const shelves = (
     <View>
+      <ShelvesExtras
+        books={books}
+        memberIds={memberIds}
+        metaFor={metaFor}
+        onOpen={openBook}
+        refreshKey={refreshKey}
+      />
       <Text
         style={[styles.h2, { marginBottom: 14 }]}
         accessibilityRole="header"
@@ -857,7 +914,54 @@ export default function FamilyPage() {
               {header}
               {nudge}
               {warning}
-              {wide ? (
+
+              {/* Tabs */}
+              <View style={styles.tabs} accessibilityRole="tablist">
+                {TABS.map((t) => {
+                  const on = tab === t.id;
+                  return (
+                    <Pressable
+                      key={t.id}
+                      onPress={() => setTab(t.id)}
+                      style={[styles.tab, on && styles.tabOn]}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: on }}
+                    >
+                      <Text style={styles.tabEmoji}>{t.emoji}</Text>
+                      <Text
+                        style={[styles.tabText, on && styles.tabTextOn]}
+                        maxFontSizeMultiplier={1.2}
+                      >
+                        {t.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {tab === "together" && userId ? (
+                <View style={wide ? { maxWidth: 760, width: "100%", alignSelf: "center" } : undefined}>
+                  <TogetherTab
+                    family={family}
+                    userId={userId}
+                    metaFor={metaFor}
+                    books={books}
+                    showToast={showToast}
+                    refreshKey={refreshKey}
+                  />
+                </View>
+              ) : tab === "share" && userId ? (
+                <View style={wide ? { maxWidth: 760, width: "100%", alignSelf: "center" } : undefined}>
+                  <ShareTab
+                    userId={userId}
+                    memberIds={memberIds}
+                    metaFor={metaFor}
+                    books={books}
+                    showToast={showToast}
+                    refreshKey={refreshKey}
+                  />
+                </View>
+              ) : wide ? (
                 <View
                   style={{
                     flexDirection: "row",
@@ -900,6 +1004,8 @@ export default function FamilyPage() {
         onAddToWishlist={addPeekToWishlist}
         onOpenMine={openMyCopy}
         onClose={() => setPeek(null)}
+        onBorrow={borrowPeek}
+        borrowing={borrowing}
       />
       <Toast toast={toast} onClose={() => setToast(null)} />
     </View>
@@ -961,6 +1067,34 @@ function Chip({
 }
 
 const styles = themedStyles(() => ({
+  tabs: {
+    flexDirection: "row",
+    gap: 6,
+    marginTop: 18,
+    padding: 5,
+    borderRadius: 999,
+    backgroundColor: "rgba(15,23,42,0.05)",
+  },
+  tab: {
+    flex: 1,
+    height: 42,
+    borderRadius: 999,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  tabOn: {
+    backgroundColor: colors.navy,
+    shadowColor: colors.navy,
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  tabEmoji: { fontSize: 14 },
+  tabText: { fontSize: 14, fontWeight: "600", color: colors.slate600 },
+  tabTextOn: { color: colors.cream, fontWeight: "700" },
   screen: { flex: 1, backgroundColor: colors.cream },
   topBar: {
     flexDirection: "row",

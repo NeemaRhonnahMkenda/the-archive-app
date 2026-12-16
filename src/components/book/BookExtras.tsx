@@ -3,6 +3,7 @@
 //   - Mood tags you choose (cosy, dark, funny, page-turner...), used by the Library filter and picker
 //   - Genres, looked up once from Google Books
 //   - "Similar on your shelf": your other books by the same author, genre or mood
+//   - "From your family": ratings and reviews from family members who've read it (family-fun.sql)
 
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -10,21 +11,26 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
 import Archie from "@/components/archie/Archie";
+import Avatar from "@/components/family/Avatar";
 import BookCover from "@/components/library/BookCover";
-import { colors, fonts, themedStyles } from "@/constants/archive";
+import { colors, fonts, tc, themedStyles } from "@/constants/archive";
+import { formatFinished } from "@/lib/book";
+import { buildMemberMeta, FALLBACK_META, type MemberMeta } from "@/lib/family";
+import { loadFamilyReviews, stars, type FamilyReview } from "@/lib/familyFun";
 import { coverSources } from "@/lib/library";
 import {
-    backfillGenres,
-    findSimilar,
-    loadBookTags,
-    lookUpGenres,
-    MAX_MOODS,
-    MOODS,
-    saveMoods,
-    type BookTags,
-    type MoodTag,
-    type SimilarBook,
+  backfillGenres,
+  findSimilar,
+  loadBookTags,
+  lookUpGenres,
+  MAX_MOODS,
+  MOODS,
+  saveMoods,
+  type BookTags,
+  type MoodTag,
+  type SimilarBook,
 } from "@/lib/moods";
+import { supabase } from "@/lib/supabase";
 
 export default function BookExtras({
   bookId,
@@ -43,6 +49,40 @@ export default function BookExtras({
   const [available, setAvailable] = useState(true);
   const [similar, setSimilar] = useState<SimilarBook[] | null>(null);
   const [saving, setSaving] = useState(false);
+  const [family, setFamily] = useState<{ reviews: FamilyReview[]; meta: Record<string, MemberMeta> } | null>(null);
+
+  // Ratings and reviews from your family for this book (matched by ISBN or title)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { data: me } = await supabase
+          .from("books")
+          .select("isbn_13, isbn_10")
+          .eq("id", bookId)
+          .eq("user_id", userId)
+          .maybeSingle();
+        const isbn = (me ?? {}) as { isbn_13?: string | null; isbn_10?: string | null };
+        const reviews = await loadFamilyReviews(isbn.isbn_13 ?? null, isbn.isbn_10 ?? null, title);
+        if (!alive || !reviews.length) return;
+        const { data: fm } = await supabase
+          .from("family_members")
+          .select("family_id")
+          .eq("user_id", userId)
+          .limit(1)
+          .maybeSingle();
+        const { data: profiles } = fm
+          ? await supabase.rpc("family_member_profiles", { fid: (fm as { family_id: string }).family_id })
+          : { data: [] };
+        if (alive) setFamily({ reviews, meta: buildMemberMeta(profiles ?? [], userId) });
+      } catch {
+        // No family, or family-fun.sql not run yet: just don't show the section
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [bookId, userId, title]);
 
   // Tags, then genres (looked up the first time), then similar books
   useEffect(() => {
@@ -156,6 +196,43 @@ export default function BookExtras({
             </Animated.View>
           )}
         </View>
+      )}
+
+      {/* From your family */}
+      {family && family.reviews.length > 0 && (
+        <Animated.View entering={FadeIn.duration(300)} style={styles.card}>
+          <Text style={styles.heading}>From your family</Text>
+          <Text style={styles.sub}>What they thought of it</Text>
+          {family.reviews.map((r) => {
+            const m = family.meta[r.user_id] ?? FALLBACK_META;
+            const name = m.name.replace(/^@/, "");
+            const when = formatFinished(r.finished_year, r.finished_month);
+            return (
+              <View key={r.book_id} style={styles.famRow}>
+                <Avatar name={m.name} color={tc(m.color)} imageUrl={m.avatarUrl} size="md" />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.famLine}>
+                    <Text style={{ fontWeight: "800" }}>{name}</Text>
+                    {r.rating
+                      ? ` rated this `
+                      : r.status === "reading"
+                        ? " is reading this now"
+                        : r.status === "did_not_finish"
+                          ? " didn't finish it"
+                          : " has read it"}
+                    {r.rating ? <Text style={styles.famStars}>{`${stars(Number(r.rating))} ${Number(r.rating)}`}</Text> : null}
+                  </Text>
+                  {!!when && <Text style={styles.famWhen}>Finished {when}</Text>}
+                  {!!r.review_text && (
+                    <Text style={styles.famQuote} numberOfLines={6}>
+                      “{r.review_text.trim()}”
+                    </Text>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </Animated.View>
       )}
 
       {/* Similar on your shelf */}
@@ -276,6 +353,11 @@ const styles = themedStyles(() => ({
   genreText: { fontSize: 12, fontWeight: "600", color: "#5f4f7a" },
 
   similarWrap: { marginTop: 22 },
+  famRow: { flexDirection: "row", gap: 12, marginTop: 14 },
+  famLine: { fontSize: 14.5, lineHeight: 20, color: colors.navy },
+  famStars: { color: colors.gold, fontWeight: "700" },
+  famWhen: { marginTop: 1, fontSize: 12, color: colors.slate400 },
+  famQuote: { marginTop: 6, fontSize: 14, lineHeight: 20, color: colors.slate600, fontStyle: "italic" },
   similarHead: { flexDirection: "row", alignItems: "center", gap: 10 },
   strip: { gap: 14, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6 },
   item: { width: 104 },

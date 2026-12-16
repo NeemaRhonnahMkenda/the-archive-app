@@ -449,6 +449,16 @@ export async function loadReminderContext(
   };
 }
 
+/** Cancels the reading reminders booked here, but not family ones (read-alongs, loans: ids start with "family-") */
+async function cancelReadingReminders() {
+  const booked = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    booked
+      .filter((n) => !n.identifier.startsWith("family-"))
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
+}
+
 let running: Promise<void> | null = null;
 let currentUser: string | null = null;
 
@@ -465,12 +475,12 @@ export async function rescheduleReminders(userId: string | null = currentUser) {
         !settings.enabled ||
         (await permissionState()) !== "granted"
       ) {
-        await Notifications.cancelAllScheduledNotificationsAsync();
+        await cancelReadingReminders();
         return;
       }
       await setUpChannel();
       const plan = planReminders(settings, await loadReminderContext(userId));
-      await Notifications.cancelAllScheduledNotificationsAsync();
+      await cancelReadingReminders();
       for (const r of plan) {
         await Notifications.scheduleNotificationAsync({
           identifier: r.id,

@@ -1,6 +1,6 @@
 // src/components/family/BookPeekSheet.tsx
 // Tap a family member's book: who has it, where they are with it, and whether you
-// have it too. Add it to your wishlist in one tap, or open your own copy.
+// have it too. Add it to your wishlist in one tap, ask to borrow it, or open your own copy.
 
 import Sheet from "@/components/book/Sheet";
 import BookCover from "@/components/library/BookCover";
@@ -18,6 +18,9 @@ type Props = {
   onAddToWishlist: (b: FamilyBook) => void;
   onOpenMine: () => void;
   onClose: () => void;
+  /** "Borrow from Mum": sends a borrow request (family-fun.sql) */
+  onBorrow?: (b: FamilyBook) => void;
+  borrowing?: boolean;
 };
 
 export default function BookPeekSheet({
@@ -28,6 +31,8 @@ export default function BookPeekSheet({
   onAddToWishlist,
   onOpenMine,
   onClose,
+  onBorrow,
+  borrowing = false,
 }: Props) {
   if (!book)
     return (
@@ -113,6 +118,24 @@ export default function BookPeekSheet({
             </Text>
           </Pressable>
         ) : null}
+        {onBorrow && mark !== "own" && (
+          <Pressable
+            onPress={() => onBorrow(book)}
+            disabled={borrowing}
+            style={({ pressed }) => [
+              styles.btnNavy,
+              borrowing && { opacity: 0.6 },
+              pressed && { opacity: 0.85 },
+            ]}
+            accessibilityRole="button"
+            accessibilityHint={`Asks ${owner.name} if you can borrow it`}
+          >
+            {borrowing && <ActivityIndicator size="small" color={tc(colors.cream)} />}
+            <Text style={styles.btnNavyText} numberOfLines={1}>
+              {borrowing ? "Asking…" : `🤝 Borrow from ${owner.name.replace(/^@/, "")}`}
+            </Text>
+          </Pressable>
+        )}
         <Pressable
           onPress={onClose}
           style={({ pressed }) => [
@@ -163,6 +186,17 @@ const styles = themedStyles(() => ({
     justifyContent: "center",
   },
   btnSageText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  btnNavy: {
+    minHeight: 50,
+    borderRadius: 25,
+    backgroundColor: colors.navy,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  btnNavyText: { color: colors.cream, fontSize: 15, fontWeight: "700" },
   btnOutline: {
     minHeight: 50,
     borderRadius: 25,
