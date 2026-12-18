@@ -123,7 +123,7 @@ export default function WrapSheet({
               <Text style={[card.wrapWord, { fontSize: 13 * s }]}>the family wrap</Text>
 
               <View style={{ alignItems: "center", marginTop: 14 * s }}>
-                <Archie mood="celebrate" size={70 * s} still />
+                <Archie mood={wrap?.minutes || wrap?.books ? "ecstatic" : "sad"} size={70 * s} still />
                 <Text style={[card.big, { fontSize: 46 * s, lineHeight: 54 * s }]}>{hoursLabel(wrap?.minutes ?? 0)}</Text>
                 <Text style={[card.bigLabel, { fontSize: 12 * s }]}>read together</Text>
               </View>

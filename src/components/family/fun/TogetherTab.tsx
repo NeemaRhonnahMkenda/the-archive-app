@@ -141,7 +141,7 @@ export default function TogetherTab({
     return (
       <FunCard>
         <View style={{ alignItems: "center", gap: 8 }}>
-          <Archie mood="worried" size={70} still />
+          <Archie mood="dire" size={70} />
           <Text style={styles.errTitle}>Archie can&apos;t reach the family</Text>
           <Text style={styles.errText}>{error}</Text>
           <FunButton label="Try again" onPress={load} small />
@@ -164,13 +164,15 @@ export default function TogetherTab({
   const notYet = others.filter((m) => !streakOf(m, ov.today).readToday);
   const sent = new Set(ov.cheers_sent_today);
   const freshCheers = ov.cheers_in.filter((c) => !c.seen);
-  const text = greeting.lines[line % greeting.lines.length];
+  // Archie's face follows the line he's saying
+  const current = greeting.lines[line % greeting.lines.length];
+  const text = current.text;
 
   return (
     <View>
       {/* Archie's family greeting */}
       <Animated.View entering={FadeInDown.duration(400)} style={styles.greetRow}>
-        <Archie mood={greeting.mood} size={74} onPress={() => setLine((n) => n + 1)} />
+        <Archie mood={current.mood} size={74} onPress={() => setLine((n) => n + 1)} />
         <Pressable onPress={() => setLine((n) => n + 1)} style={styles.bubble} accessibilityHint="Tap for another fact">
           <View style={styles.tail} />
           <Text style={styles.headline}>{greeting.headline}</Text>

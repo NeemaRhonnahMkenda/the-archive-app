@@ -4,7 +4,7 @@
 // taste match, family stats, overlaps and Archie's family greeting).
 
 import type { FamIconName } from "@/components/family/fun/icons";
-import type { ArchieMood } from "@/lib/archie";
+import type { ArchieLine, ArchieMood } from "@/lib/archie";
 import { addDays, localDateString } from "@/lib/diary";
 import type { FamilyBook, MemberMeta } from "@/lib/family";
 import { signCovers } from "@/lib/library";
@@ -594,7 +594,7 @@ export function familyGreeting(
   metaFor: (id: string) => MemberMeta,
   myId: string,
   now = new Date(),
-): { mood: ArchieMood; headline: string; lines: string[] } {
+): { mood: ArchieMood; headline: string; lines: ArchieLine[] } {
   const short = familyShortName(familyName);
   const today = ov.today;
   const pulses = ov.members.map((m) => ({ m, ...streakOf(m, today) }));
@@ -604,59 +604,140 @@ export function familyGreeting(
   const best = [...pulses].sort((a, b) => b.streak - a.streak)[0];
   const others = pulses.filter((p) => p.m.user_id !== myId);
   const hour = now.getHours();
+  const who = (id: string) =>
+    id === myId ? "You're" : `${firstName(metaFor(id))}'s`;
+  const whose = (id: string) =>
+    id === myId ? "your" : `${firstName(metaFor(id))}'s`;
 
-  const lines: string[] = [];
+  // Bad news first worked out, so Archie can react to it
+  const atRisk = pulses.filter((p) => p.streak >= 3 && !p.readToday);
+  const myOverdue = ov.loans.filter(
+    (l) =>
+      l.status === "lent" &&
+      l.borrower_id === myId &&
+      !!l.due_on &&
+      l.due_on < today,
+  );
+  const theirOverdue = ov.loans.filter(
+    (l) =>
+      l.status === "lent" &&
+      l.owner_id === myId &&
+      !!l.due_on &&
+      l.due_on < today,
+  );
+  const dayOfWeek = (new Date(`${today}T00:00:00`).getDay() + 6) % 7; // 0 = Monday
+  const quietWeek = weekMinutes === 0 && weekPages === 0 && dayOfWeek >= 3;
+  const doneChallenge = ov.challenges.find(
+    (c) => c.ends_on >= today && challengeTotal(c) >= c.target,
+  );
+
+  const lines: ArchieLine[] = [];
   lines.push(
     weekMinutes > 0
-      ? `${short} read ${hoursLabel(weekMinutes)} this week${weekPages ? ` (${weekPages.toLocaleString()} pages)` : ""}.`
-      : `${short} haven't logged any reading this week yet.`,
+      ? {
+          text: `${short} read ${hoursLabel(weekMinutes)} this week${weekPages ? ` (${weekPages.toLocaleString()} pages)` : ""}.`,
+          mood: weekMinutes >= 600 ? "ecstatic" : "happy",
+        }
+      : {
+          text: `${short} haven't logged any reading this week yet.`,
+          mood: quietWeek ? "angry" : "worried",
+        },
   );
   if (best && best.streak >= 2)
-    lines.push(
-      `${best.m.user_id === myId ? "You're" : `${firstName(metaFor(best.m.user_id))}'s`} on a ${best.streak}-day streak!`,
-    );
+    lines.push({
+      text: `${who(best.m.user_id)} on a ${best.streak}-day streak!`,
+      mood: isMilestone(best.streak) ? "ecstatic" : "celebrate",
+    });
+  for (const p of atRisk.slice(0, 2))
+    lines.push({
+      text:
+        hour >= 21
+          ? `${whose(p.m.user_id)[0].toUpperCase()}${whose(p.m.user_id).slice(1)} ${p.streak}-day streak ends at midnight!`
+          : `${whose(p.m.user_id)[0].toUpperCase()}${whose(p.m.user_id).slice(1)} ${p.streak}-day streak needs reading today.`,
+      mood: hour >= 21 ? "dire" : "worried",
+    });
   if (readToday.length)
     lines.push(
       readToday.length === ov.members.length
-        ? "Everyone has read today. What a family!"
-        : `${readToday.length} of ${ov.members.length} have read today.`,
+        ? { text: "Everyone has read today. What a family!", mood: "ecstatic" }
+        : {
+            text: `${readToday.length} of ${ov.members.length} have read today.`,
+            mood: "happy",
+          },
     );
+  for (const l of myOverdue.slice(0, 1))
+    lines.push({
+      text: `"${l.book.title}" was due back to ${firstName(metaFor(l.owner_id))} ${dueLabel(l.due_on, today).replace(" overdue", "")} ago!`,
+      mood: "angry",
+    });
+  for (const l of theirOverdue.slice(0, 1))
+    lines.push({
+      text: `${firstName(metaFor(l.borrower_id))} still has your "${l.book.title}". It's ${dueLabel(l.due_on, today)}.`,
+      mood: "worried",
+    });
+  if (doneChallenge)
+    lines.push({
+      text: `Challenge complete: "${doneChallenge.title}"!`,
+      mood: "ecstatic",
+    });
   const reading = ov.members.filter((m) => m.current);
   if (reading.length)
-    lines.push(
-      `${reading.length === 1 ? "1 book" : `${reading.length} books`} on the go: ${reading
+    lines.push({
+      text: `${reading.length === 1 ? "1 book" : `${reading.length} books`} on the go: ${reading
         .slice(0, 2)
         .map((m) => `"${m.current!.title}"`)
         .join(" and ")}${reading.length > 2 ? "…" : ""}`,
-    );
+      mood: "happy",
+    });
   const club = ov.clubs.find((c) => c.status === "active");
-  if (club) lines.push(`Book club: "${club.title}". Who'll finish first?`);
+  if (club)
+    lines.push({
+      text: `Book club: "${club.title}". Who'll finish first?`,
+      mood: "happy",
+    });
   if (!others.length)
-    lines.push("Invite someone and I'll keep score for the whole family.");
+    lines.push({
+      text: "Invite someone and I'll keep score for the whole family.",
+      mood: "happy",
+    });
 
+  // Headline: the biggest news wins
   const everyone =
     ov.members.length > 1 && readToday.length === ov.members.length;
-  const milestone = best && isMilestone(best.streak);
-  const mood: ArchieMood =
-    everyone || milestone
-      ? "celebrate"
-      : readToday.length
-        ? "happy"
-        : hour >= 18
-          ? "worried"
-          : hour < 11
-            ? "sleepy"
-            : "happy";
-
-  const headline = everyone
-    ? "Everyone read today!"
-    : best && best.streak >= 3
-      ? `${best.m.user_id === myId ? "You're" : `${firstName(metaFor(best.m.user_id))}'s`} on a ${best.streak}-day streak!`
-      : weekMinutes > 0
-        ? `${short} read ${hoursLabel(weekMinutes)} this week`
-        : hour < 12
-          ? `Morning, ${short}!`
-          : `Hello, ${short}!`;
+  let mood: ArchieMood;
+  let headline: string;
+  if (everyone) {
+    mood = "ecstatic";
+    headline = "Everyone read today!";
+  } else if (best && isMilestone(best.streak) && best.readToday) {
+    mood = "ecstatic";
+    headline = `${who(best.m.user_id)} on a ${best.streak}-day streak!`;
+  } else if (myOverdue.length) {
+    mood = "angry";
+    headline = `"${myOverdue[0].book.title}" is overdue! Time to give it back.`;
+  } else if (atRisk.length && hour >= 21) {
+    mood = "dire";
+    headline =
+      atRisk.length === 1
+        ? `${whose(atRisk[0].m.user_id)[0].toUpperCase()}${whose(atRisk[0].m.user_id).slice(1)} ${atRisk[0].streak}-day streak is about to end!`
+        : `${atRisk.length} streaks end at midnight!`;
+  } else if (quietWeek) {
+    mood = "angry";
+    headline = "Nobody has read since Monday?!";
+  } else if (readToday.length) {
+    mood = best && best.streak >= 3 ? "celebrate" : "happy";
+    headline =
+      best && best.streak >= 3
+        ? `${who(best.m.user_id)} on a ${best.streak}-day streak!`
+        : `${short} read ${hoursLabel(weekMinutes)} this week`;
+  } else if (hour >= 18) {
+    mood = "worried";
+    headline = "Nobody has read today yet...";
+  } else {
+    mood = hour < 11 ? "sleepy" : "happy";
+    headline = hour < 12 ? `Morning, ${short}!` : `Hello, ${short}!`;
+  }
+  lines[0] = { ...lines[0], mood }; // the first line is said with the headline's face
   return { mood, headline, lines };
 }
 

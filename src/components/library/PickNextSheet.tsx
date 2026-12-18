@@ -6,21 +6,21 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    Platform,
-    Pressable,
-    ScrollView,
-    Text,
-    View,
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
 } from "react-native";
 import Animated, {
-    FadeIn,
-    ZoomIn,
-    useAnimatedStyle,
-    useSharedValue,
-    withSequence,
-    withSpring,
-    withTiming,
+  FadeIn,
+  ZoomIn,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 import Archie from "@/components/archie/Archie";
@@ -30,14 +30,14 @@ import { colors, fonts, themedStyles } from "@/constants/archive";
 import { formatMeta } from "@/lib/bookFormat";
 import { showAlert } from "@/lib/dialog";
 import {
-    FORMAT_FILTERS,
-    LENGTHS,
-    filterPicks,
-    pickOne,
-    startReading,
-    waitingLabel,
-    type PickFilters,
-    type ShelfPick,
+  FORMAT_FILTERS,
+  LENGTHS,
+  filterPicks,
+  pickOne,
+  startReading,
+  waitingLabel,
+  type PickFilters,
+  type ShelfPick,
 } from "@/lib/discover";
 import { coverSources } from "@/lib/library";
 import { MOODS, moodMeta } from "@/lib/moods";
@@ -328,7 +328,7 @@ export default function PickNextSheet({
               {picked ? (
                 <Animated.View entering={FadeIn.duration(250)} style={styles.resultText}>
                   <View style={styles.landedRow}>
-                    <Archie mood="celebrate" size={40} still />
+                    <Archie mood="ecstatic" size={40} still />
                     <Text style={styles.landed}>Archie picked…</Text>
                   </View>
                   <Text style={styles.pickTitle} numberOfLines={3}>

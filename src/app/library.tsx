@@ -499,7 +499,7 @@ export default function Library() {
     if (error) {
       return (
         <View style={styles.empty}>
-          <Archie mood="worried" size={84} />
+          <Archie mood="dire" size={84} />
           <Text style={styles.emptyTitle}>Archie can&apos;t reach your shelves</Text>
           <Text style={styles.emptyText}>{error}</Text>
           <Pressable onPress={refresh} style={styles.emptyButton}>

@@ -4,13 +4,13 @@
 //   - "What should I read next?" (picks from your Want to read shelf)
 //   - "Waiting the longest" (books you've owned longest without starting)
 
-import type { ArchieMood } from "@/lib/archie";
+import type { ArchieLine, ArchieMood } from "@/lib/archie";
 import { addDays, localDateString } from "@/lib/diary";
 import {
-    emitBookChange,
-    signCovers,
-    type Book,
-    type LibraryStats,
+  emitBookChange,
+  signCovers,
+  type Book,
+  type LibraryStats,
 } from "@/lib/library";
 import { supabase } from "@/lib/supabase";
 
@@ -23,6 +23,10 @@ export interface ReadingPulse {
   streak: number; // days in a row, counting today or (if not yet) yesterday
   lastRead: string | null;
   minutesToday: number;
+  /** Length of the streak that ended (when there's no streak going now) */
+  lostStreak: number;
+  /** Days since you last read (0 = today) */
+  daysSince: number | null;
 }
 
 export async function loadReadingPulse(userId: string): Promise<ReadingPulse> {
@@ -36,7 +40,14 @@ export async function loadReadingPulse(userId: string): Promise<ReadingPulse> {
     .limit(1500);
   if (error) {
     console.warn("Reading days failed:", error.message);
-    return { readToday: false, streak: 0, lastRead: null, minutesToday: 0 };
+    return {
+      readToday: false,
+      streak: 0,
+      lastRead: null,
+      minutesToday: 0,
+      lostStreak: 0,
+      daysSince: null,
+    };
   }
   const rows = (data ?? []) as {
     session_date: string;
@@ -54,31 +65,57 @@ export async function loadReadingPulse(userId: string): Promise<ReadingPulse> {
     streak += 1;
     day = addDays(day, -1);
   }
-  return {
-    readToday,
-    streak,
-    lastRead: rows[0]?.session_date ?? null,
-    minutesToday,
-  };
+  // If nothing's going now, how long was the streak that ended?
+  const lastRead = rows[0]?.session_date ?? null;
+  let lostStreak = 0;
+  if (!streak && lastRead) {
+    let d = lastRead;
+    while (days.has(d)) {
+      lostStreak += 1;
+      d = addDays(d, -1);
+    }
+  }
+  const daysSince = lastRead
+    ? Math.round(
+        (new Date(`${today}T00:00:00`).getTime() -
+          new Date(`${lastRead}T00:00:00`).getTime()) /
+          86_400_000,
+      )
+    : null;
+  return { readToday, streak, lastRead, minutesToday, lostStreak, daysSince };
 }
 
 // ============================================================
 // Archie's greeting
+//   Every line carries the face Archie makes while saying it, so his expression
+//   changes as you tap through: thrilled for milestones, alarmed when a streak is
+//   about to end, cross when a long streak slipped or weeks have gone by.
 // ============================================================
 
 export interface Greeting {
-  mood: ArchieMood;
+  mood: ArchieMood; // his face for the headline (and the first line)
   headline: string;
-  /** Lines Archie cycles through when you tap him; the first one is the shelf summary */
-  lines: string[];
+  lines: ArchieLine[];
 }
 
-const TIPS = [
-  "Tip: keep your next book on your pillow. Bedtime pages count!",
-  "Tip: ten pages a day is about 12 books a year.",
-  "Tip: an audiobook on the commute still counts as reading.",
-  "Tip: stuck in a book? It's fine to put it down and try another.",
-  "Tip: tag a book's mood and I can find you something to match.",
+const TIPS: ArchieLine[] = [
+  {
+    text: "Tip: keep your next book on your pillow. Bedtime pages count!",
+    mood: "happy",
+  },
+  { text: "Tip: ten pages a day is about 12 books a year.", mood: "happy" },
+  {
+    text: "Tip: an audiobook on the commute still counts as reading.",
+    mood: "happy",
+  },
+  {
+    text: "Tip: stuck in a book? It's fine to put it down and try another.",
+    mood: "happy",
+  },
+  {
+    text: "Tip: tag a book's mood and I can find you something to match.",
+    mood: "happy",
+  },
 ];
 
 const plural = (n: number, one: string, many = `${one}s`) =>
@@ -92,6 +129,9 @@ function stackHeight(pages: number) {
   return `about ${(mm / 1000).toFixed(1)} m`;
 }
 
+const isMilestone = (n: number) =>
+  n > 0 && (n % 7 === 0 || [30, 50, 100, 365].includes(n));
+
 export function buildGreeting(
   stats: LibraryStats | null,
   pulse: ReadingPulse | null,
@@ -103,83 +143,124 @@ export function buildGreeting(
     hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const name = firstName ? `, ${firstName}` : "";
 
-  // Facts about your shelves
-  const lines: string[] = [];
+  // Facts about your shelves, each with a matching face
+  const lines: ArchieLine[] = [];
   if (stats && stats.total > 0) {
     const waiting = stats.counts.want_to_read;
-    lines.push(
-      `${plural(stats.total, "book")} on your shelves.${waiting ? ` ${waiting.toLocaleString()} still waiting for you.` : ""}`,
-    );
+    lines.push({
+      text: `${plural(stats.total, "book")} on your shelves.${waiting ? ` ${waiting.toLocaleString()} still waiting for you.` : ""}`,
+      mood: "happy",
+    });
     if (stats.counts.reading)
-      lines.push(
-        `You're reading ${plural(stats.counts.reading, "book")} right now.`,
-      );
+      lines.push({
+        text: `You're reading ${plural(stats.counts.reading, "book")} right now.`,
+        mood: "happy",
+      });
     if (stats.finishedThisYear)
-      lines.push(
-        `${plural(stats.finishedThisYear, "book")} finished in ${now.getFullYear()}. Look at you go!`,
-      );
+      lines.push({
+        text: `${plural(stats.finishedThisYear, "book")} finished in ${now.getFullYear()}. Look at you go!`,
+        mood: stats.finishedThisYear >= 10 ? "ecstatic" : "celebrate",
+      });
     if (stats.pages > 0)
-      lines.push(
-        `That's ${stats.pages.toLocaleString()} pages read. Stacked up, that's ${stackHeight(stats.pages)} of paper!`,
-      );
+      lines.push({
+        text: `That's ${stats.pages.toLocaleString()} pages read. Stacked up, that's ${stackHeight(stats.pages)} of paper!`,
+        mood: "celebrate",
+      });
     if (stats.topAuthor)
-      lines.push(
-        `Your most collected author is ${stats.topAuthor.name}, with ${stats.topAuthor.count} books.`,
-      );
+      lines.push({
+        text: `Your most collected author is ${stats.topAuthor.name}, with ${stats.topAuthor.count} books.`,
+        mood: "happy",
+      });
+    if (waiting >= 20)
+      lines.push({
+        text: `${waiting} books waiting to be read... they're starting to stare at me.`,
+        mood: "worried",
+      });
   } else {
-    lines.push("Hi, I'm Archie! Scan a book and I'll look after it for you.");
+    lines.push({
+      text: "Hi, I'm Archie! Scan a book and I'll look after it for you.",
+      mood: "happy",
+    });
   }
   lines.push(...TIPS);
 
-  // How today is going
-  if (!stats || stats.total === 0)
-    return { mood: "happy", headline: `${hello}${name}!`, lines };
+  const greet = (mood: ArchieMood, headline: string): Greeting => {
+    // The first line is said with the headline's face
+    if (lines[0]) lines[0] = { ...lines[0], mood };
+    return { mood, headline, lines };
+  };
+
+  if (!stats || stats.total === 0) return greet("happy", `${hello}${name}!`);
 
   const streak = pulse?.streak ?? 0;
-  const milestone = streak > 0 && streak % 7 === 0;
 
+  // ----- Read today: good news, the bigger the better -----
   if (pulse?.readToday) {
-    return {
-      mood: milestone ? "celebrate" : "happy",
-      headline: milestone
-        ? `${streak}-day streak! Amazing${name}!`
-        : pulse.minutesToday
-          ? `${pulse.minutesToday} min read today. Nice${name}!`
-          : `You've read today. Nice${name}!`,
-      lines,
-    };
+    if (isMilestone(streak))
+      return greet("ecstatic", `${streak}-day streak! Incredible${name}!`);
+    if (streak >= 3)
+      return greet(
+        "celebrate",
+        `${streak} days in a row. You're on fire${name}!`,
+      );
+    return greet(
+      "happy",
+      pulse.minutesToday
+        ? `${pulse.minutesToday} min read today. Nice${name}!`
+        : `You've read today. Nice${name}!`,
+    );
   }
+
+  // ----- A streak going, not read yet today -----
   if (streak > 0) {
     const hoursLeft = 24 - hour;
-    return hour >= 17
-      ? {
-          mood: "worried",
-          headline: `Only ${hoursLeft}h left to keep your ${streak}-day streak!`,
-          lines,
-        }
-      : {
-          mood: hour < 11 ? "sleepy" : "happy",
-          headline: `${hello}${name}! Read today to keep your ${streak}-day streak.`,
-          lines,
-        };
+    if (hour >= 21)
+      return greet(
+        "dire",
+        hoursLeft <= 1
+          ? `Less than an hour to save your ${streak}-day streak!`
+          : `Only ${hoursLeft}h left! Your ${streak}-day streak is on the line!`,
+      );
+    if (hour >= 17)
+      return greet(
+        "worried",
+        `Only ${hoursLeft}h left to keep your ${streak}-day streak.`,
+      );
+    return greet(
+      hour < 11 ? "sleepy" : "happy",
+      `${hello}${name}! Read today to keep your ${streak}-day streak.`,
+    );
   }
-  // No streak going: sad if one ended in the last week, sleepy otherwise
-  const recentlyEnded =
-    !!pulse?.lastRead && pulse.lastRead >= addDays(localDateString(now), -7);
-  return recentlyEnded && hour >= 12
-    ? {
-        mood: "sad",
-        headline: "Your streak ended. A few pages starts a new one!",
-        lines,
-      }
-    : {
-        mood: "sleepy",
-        headline:
-          hour < 12
-            ? `${hello}${name}! A few pages starts a streak.`
-            : `${hello}${name}! Fancy a chapter?`,
-        lines,
-      };
+
+  // ----- No streak going -----
+  const since = pulse?.daysSince ?? null;
+  const lost = pulse?.lostStreak ?? 0;
+  if (since !== null && since >= 21)
+    return greet(
+      "angry",
+      `${plural(since, "day")} without reading?! Your books are gathering dust!`,
+    );
+  if (since !== null && since <= 3 && lost >= 7)
+    return greet(
+      "angry",
+      `You let a ${lost}-day streak slip! Let's win it back today.`,
+    );
+  if (since !== null && since >= 7)
+    return greet(
+      "dire",
+      `It's been ${plural(since, "day")}. I miss you. Just one page?`,
+    );
+  if (since !== null && since <= 3 && lost >= 2 && hour >= 12)
+    return greet(
+      "sad",
+      `Your ${lost}-day streak ended. A few pages starts a new one!`,
+    );
+  return greet(
+    "sleepy",
+    hour < 12
+      ? `${hello}${name}! A few pages starts a streak.`
+      : `${hello}${name}! Fancy a chapter?`,
+  );
 }
 
 // ============================================================

@@ -9,9 +9,9 @@ import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import Archie from "@/components/archie/Archie";
 import { colors, fonts, themedStyles } from "@/constants/archive";
 import {
-    buildGreeting,
-    loadReadingPulse,
-    type ReadingPulse,
+  buildGreeting,
+  loadReadingPulse,
+  type ReadingPulse,
 } from "@/lib/discover";
 import { onBookChange, type LibraryStats } from "@/lib/library";
 import { supabase } from "@/lib/supabase";
@@ -64,16 +64,18 @@ export default function ArchieGreeting({
     [stats, pulse, firstName, clock],
   );
 
-  const text = greeting.lines[line % greeting.lines.length];
+  // Archie's face follows the line he's saying
+  const current = greeting.lines[line % greeting.lines.length];
+  const text = current.text;
+  const mood = current.mood;
   const next = () => setLine((n) => n + 1);
 
   return (
     <Animated.View entering={FadeInDown.duration(450)} style={styles.row}>
       <Archie
-        mood={greeting.mood}
+        mood={mood}
         size={74}
         onPress={next}
-        accessibilityLabel={`Archie looks ${greeting.mood === "celebrate" ? "excited" : greeting.mood}`}
       />
       <Pressable
         onPress={next}

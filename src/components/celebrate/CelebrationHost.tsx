@@ -6,34 +6,34 @@ import * as Haptics from "expo-haptics";
 import { router, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-    Modal,
-    Platform,
-    Pressable,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import Animated, {
-    Easing,
-    FadeIn,
-    FadeOut,
-    useAnimatedStyle,
-    useReducedMotion,
-    useSharedValue,
-    withDelay,
-    withSpring,
-    withTiming,
-    ZoomIn,
+  Easing,
+  FadeIn,
+  FadeOut,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+  ZoomIn,
 } from "react-native-reanimated";
 
 import Archie from "@/components/archie/Archie";
 import BookCover from "@/components/library/BookCover";
 import { colors, fonts, themedStyles } from "@/constants/archive";
 import {
-    onCelebrate,
-    yearCount,
-    type FinishedCelebration,
+  onCelebrate,
+  yearCount,
+  type FinishedCelebration,
 } from "@/lib/celebrate";
 import { supabase } from "@/lib/supabase";
 
@@ -227,7 +227,7 @@ export default function CelebrationHost() {
           accessibilityLiveRegion="polite"
         >
           <View style={styles.archie}>
-            <Archie mood="celebrate" size={84} />
+            <Archie mood="ecstatic" size={84} />
           </View>
           <Text style={styles.eyebrow}>YOU FINISHED IT</Text>
 
