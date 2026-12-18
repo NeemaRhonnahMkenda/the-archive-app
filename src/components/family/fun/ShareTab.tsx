@@ -35,6 +35,7 @@ import {
     type Overview,
     type WishItem,
 } from "@/lib/familyFun";
+import { FamIcon } from "./icons";
 import { CardHead, Chip, Empty, FunButton, FunCard, MiniCover } from "./ui";
 
 type Toast = (type: "success" | "error", message: string) => void;
@@ -126,7 +127,7 @@ export default function ShareTab({
       {/* ---------------- Recommendations ---------------- */}
       <FunCard tone="lilac">
         <CardHead
-          emoji="💌"
+          icon="envelope"
           title="You should read this"
           sub={ov.recs.length ? "Books your family thinks you'll love" : "Send a book from your shelf to someone in the family"}
           right={others.length ? <FunButton label="+ Recommend" kind="navy" small onPress={() => setRecSheet(true)} /> : undefined}
@@ -159,7 +160,7 @@ export default function ShareTab({
                         run(
                           `b${r.id}`,
                           async () => {
-                            await requestLoan(r.book.id!, `Saw your recommendation 💌`);
+                            await requestLoan(r.book.id!, "Saw your recommendation");
                             await updateRec(r.id, "borrowed");
                           },
                           `Asked ${from.name.replace(/^@/, "")} to borrow it.`,
@@ -178,7 +179,7 @@ export default function ShareTab({
       {/* ---------------- Lending ---------------- */}
       <FunCard>
         <CardHead
-          emoji="🤝"
+          icon="swap"
           title="Lending"
           sub="Who has your books, and who you owe"
           right={others.length && myBooks.length ? <FunButton label="+ Lend" kind="outline" small onPress={() => setLendSheet(true)} /> : undefined}
@@ -222,7 +223,7 @@ export default function ShareTab({
 
       {/* ---------------- Gift ideas ---------------- */}
       <FunCard tone="gold">
-        <CardHead emoji="🎁" title="Gift ideas" sub="Everyone's wishlist. Claims are secret: the person never sees them." />
+        <CardHead icon="gift" title="Gift ideas" sub="Everyone's wishlist. Claims are secret: the person never sees them." />
         {wishes === null ? (
           <Empty text="Loading wishlists…" />
         ) : byPerson.size === 0 ? (
@@ -250,17 +251,23 @@ export default function ShareTab({
                           {w.title}
                         </Text>
                         {theyOwn ? (
-                          <Text style={styles.warn}>⚠️ They already have it</Text>
+                          <View style={styles.warnRow}>
+                            <FamIcon name="warning" size={13} color="#8a5a12" />
+                            <Text style={styles.warn}>They already have it</Text>
+                          </View>
                         ) : owners.length ? (
                           <Text style={styles.warn}>
-                            📚 {owners.map((o) => metaFor(o).label).join(", ")} {owners.length === 1 && owners[0] === userId ? "own" : "owns"} it: lend instead?
+                            {owners.map((o) => metaFor(o).label).join(", ")} {owners.length === 1 && owners[0] === userId ? "own" : "owns"} it: lend instead?
                           </Text>
                         ) : null}
                         {taken ? (
-                          <Text style={styles.taken}>🎁 Someone&apos;s getting this</Text>
+                          <View style={styles.warnRow}>
+                            <FamIcon name="gift" size={14} color={colors.slate500} />
+                            <Text style={styles.taken}>Someone&apos;s getting this</Text>
+                          </View>
                         ) : (
                           <FunButton
-                            label={mine ? "✓ Claimed by you" : "I'm getting this"}
+                            label={mine ? "Claimed by you" : "I'm getting this"}
                             kind={mine ? "sage" : "outline"}
                             small
                             busy={busy === `w${w.id}`}
@@ -284,7 +291,7 @@ export default function ShareTab({
 
       {/* ---------------- Taste match ---------------- */}
       <FunCard tone="sage">
-        <CardHead emoji="🧬" title="Taste match" sub="How alike your moods are, from the mood tags on your books" />
+        <CardHead icon="sparkles" title="Taste match" sub="How alike your moods are, from the mood tags on your books" />
         {taste.length === 0 || taste.every((t) => t.percent === 0 && !t.picks.length) ? (
           <View style={{ alignItems: "center", gap: 6, marginTop: 10 }}>
             <Archie mood="happy" size={56} still />
@@ -495,7 +502,7 @@ function RecommendSheet({
     try {
       await recommend(to, book, note.trim());
       awardBadge("first_rec").catch(() => {});
-      showToast("success", `Sent to ${metaFor(to).name.replace(/^@/, "")} 💌`);
+      showToast("success", `Sent to ${metaFor(to).name.replace(/^@/, "")}`);
       setBook(null);
       setNote("");
       onClose();
@@ -514,7 +521,7 @@ function RecommendSheet({
         <Text style={styles.label}>For</Text>
         <PickPerson ids={others} value={to} onChange={setTo} metaFor={metaFor} />
         <Text style={styles.label}>Why they'll love it (optional)</Text>
-        <TextInput value={note} onChangeText={setNote} placeholder="The ending made me cry 😭" placeholderTextColor={tc(colors.slate400)} maxLength={280} style={styles.input} />
+        <TextInput value={note} onChangeText={setNote} placeholder="The ending made me cry" placeholderTextColor={tc(colors.slate400)} maxLength={280} style={styles.input} />
         <FunButton label="Send recommendation" kind="navy" onPress={send} busy={saving} disabled={!book || !to} style={{ marginTop: 16 }} />
       </ScrollView>
     </Sheet>
@@ -592,7 +599,8 @@ const styles = themedStyles(() => ({
   wish: { width: 160, padding: 10, borderRadius: 16, backgroundColor: colors.card, gap: 6 },
   wishMine: { borderWidth: 1.5, borderColor: colors.sage },
   wishTitle: { fontFamily: fonts.serif, fontSize: 13.5, lineHeight: 17, color: colors.navy, minHeight: 34 },
-  warn: { fontSize: 11.5, lineHeight: 15, color: "#8a5a12" },
+  warn: { flexShrink: 1, fontSize: 11.5, lineHeight: 15, color: "#8a5a12" },
+  warnRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   taken: { fontSize: 12, fontWeight: "700", color: colors.slate500, paddingVertical: 8 },
   taste: { marginTop: 14, padding: 12, borderRadius: 18, backgroundColor: colors.card },
   tasteHead: { flexDirection: "row", alignItems: "center", gap: 10 },

@@ -13,6 +13,7 @@ import { bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import type { MemberMeta } from "@/lib/family";
 import { isMilestone, type MiniBook } from "@/lib/familyFun";
 import { coverSources } from "@/lib/library";
+import { FamIcon, type FamIconName } from "./icons";
 
 // ------------------------------------------------------------
 // Card + heading
@@ -40,13 +41,13 @@ export function FunCard({
 }
 
 export function CardHead({
-  emoji,
+  icon,
   title,
   sub,
   right,
   light,
 }: {
-  emoji?: string;
+  icon?: FamIconName;
   title: string;
   sub?: string;
   right?: ReactNode;
@@ -54,9 +55,9 @@ export function CardHead({
 }) {
   return (
     <View style={styles.head}>
-      {!!emoji && (
-        <View style={[styles.headEmoji, light && { backgroundColor: bg("rgba(255,255,255,0.12)") }]}>
-          <Text style={{ fontSize: 17 }}>{emoji}</Text>
+      {!!icon && (
+        <View style={[styles.headIcon, light && { backgroundColor: bg("rgba(255,255,255,0.1)") }]}>
+          <FamIcon name={icon} size={19} color={light ? colors.goldLight : colors.sageDark} />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -222,7 +223,7 @@ export function MemberRing({
       )}
       {readToday && (
         <View style={styles.todayDot} accessibilityLabel="Read today">
-          <Text style={styles.todayTick}>✓</Text>
+          <FamIcon name="check" size={11} color="#ffffff" strokeWidth={3} />
         </View>
       )}
     </View>
@@ -264,13 +265,13 @@ const styles = themedStyles(() => ({
   lilac: { backgroundColor: "#f4f0f8", borderColor: "rgba(154,134,185,0.35)" },
   navy: { backgroundColor: colors.navy, borderColor: colors.navy },
   head: { flexDirection: "row", alignItems: "center", gap: 10 },
-  headEmoji: {
+  headIcon: {
     width: 36,
     height: 36,
     borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(15,23,42,0.05)",
+    backgroundColor: "rgba(122,148,124,0.14)",
   },
   title: { fontFamily: fonts.serif, fontSize: 19, lineHeight: 24, color: colors.navy },
   sub: { marginTop: 1, fontSize: 12.5, lineHeight: 17, color: colors.slate500 },
@@ -328,7 +329,6 @@ const styles = themedStyles(() => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  todayTick: { fontSize: 10, fontWeight: "900", color: "#fff" },
   cover: { aspectRatio: 2 / 3, overflow: "hidden", backgroundColor: "#e9e4d9" },
   empty: { marginTop: 12, fontSize: 13.5, lineHeight: 19, color: colors.slate500 },
 }));

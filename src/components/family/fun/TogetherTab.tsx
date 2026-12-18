@@ -12,24 +12,25 @@ import Avatar from "@/components/family/Avatar";
 import { colors, fonts, tc, themedStyles } from "@/constants/archive";
 import type { Family, FamilyBook, MemberMeta } from "@/lib/family";
 import {
-    awardBadge,
-    BADGES,
-    badgesDue,
-    cheer,
-    familyGreeting,
-    loadFeed,
-    loadOverview,
-    markCheersSeen,
-    onFamilyChange,
-    streakOf,
-    type FeedItem,
-    type Overview,
+  awardBadge,
+  BADGES,
+  badgesDue,
+  cheer,
+  familyGreeting,
+  loadFeed,
+  loadOverview,
+  markCheersSeen,
+  onFamilyChange,
+  streakOf,
+  type FeedItem,
+  type Overview,
 } from "@/lib/familyFun";
 import { onBookChange, onLibraryChange } from "@/lib/library";
 import Badges from "./Badges";
 import ChallengeCard from "./ChallengeCard";
 import ClubCard from "./ClubCard";
 import Feed from "./Feed";
+import { FamIcon } from "./icons";
 import Leaderboard from "./Leaderboard";
 import ReadAlongCard from "./ReadAlongCard";
 import ReadingNow from "./ReadingNow";
@@ -108,7 +109,7 @@ export default function TogetherTab({
           if (await awardBadge(b)) {
             any = true;
             const meta = BADGES.find((x) => x.id === b)!;
-            showToast("success", `New family badge: ${meta.title} ${meta.emoji}`);
+            showToast("success", `New family badge: ${meta.title}`);
           }
         } catch {
           // not set up yet: skip quietly
@@ -128,7 +129,7 @@ export default function TogetherTab({
     setCheering(to);
     try {
       await cheer(to, kind);
-      showToast("success", `Cheer sent to ${metaFor(to).name.replace(/^@/, "")}! 👏`);
+      showToast("success", `Cheer sent to ${metaFor(to).name.replace(/^@/, "")}!`);
     } catch (e) {
       showToast("error", (e as Error).message);
     } finally {
@@ -191,7 +192,7 @@ export default function TogetherTab({
                 <Avatar name={meta.name} color={tc(meta.color)} imageUrl={meta.avatarUrl} size="md" />
                 <Text style={styles.cheerText}>
                   <Text style={{ fontWeight: "800" }}>{meta.name.replace(/^@/, "")}</Text>
-                  {c.kind === "clap" ? " cheered you on 👏" : " says keep going! 💪"}
+                  {c.kind === "clap" ? " cheered you on" : " says keep going!"}
                 </Text>
                 {canCheerBack && (
                   <FunButton label="Cheer back" kind="gold" small busy={cheering === c.from_user} onPress={() => sendCheer(c.from_user, "clap")} />
@@ -206,7 +207,7 @@ export default function TogetherTab({
       {hour >= 17 && others.length > 0 && (
         <FunCard tone={notYet.length ? "plain" : "sage"} delay={30}>
           <CardHead
-            emoji={notYet.length ? "🌆" : "🌟"}
+            icon={notYet.length ? "sun" : "sparkles"}
             title="Read today?"
             sub={
               notYet.length
@@ -226,13 +227,16 @@ export default function TogetherTab({
                     {meta.label}
                   </Text>
                   {s.readToday ? (
-                    <Text style={styles.done}>✓ {s.minutesToday ? `${s.minutesToday} min` : "Read"}</Text>
+                    <View style={styles.doneRow}>
+                      <FamIcon name="check" size={14} color={colors.sageDark} strokeWidth={2.2} />
+                      <Text style={styles.done}>{s.minutesToday ? `${s.minutesToday} min` : "Read"}</Text>
+                    </View>
                   ) : mine ? (
                     <Text style={styles.notYet}>Not yet: your turn!</Text>
                   ) : sent.has(m.user_id) ? (
-                    <Text style={styles.notYet}>Cheered 👏</Text>
+                    <Text style={styles.notYet}>Cheered</Text>
                   ) : (
-                    <FunButton label="👏 Cheer" kind="outline" small busy={cheering === m.user_id} onPress={() => sendCheer(m.user_id, "keep_going")} />
+                    <FunButton label="Cheer" kind="outline" small busy={cheering === m.user_id} onPress={() => sendCheer(m.user_id, "keep_going")} />
                   )}
                 </View>
               );
@@ -253,7 +257,7 @@ export default function TogetherTab({
       <FunCard delay={240}>
         <Pressable onPress={() => setWrapOpen(true)} style={styles.wrapRow} accessibilityRole="button">
           <View style={styles.wrapIcon}>
-            <Text style={{ fontSize: 24 }}>🎁</Text>
+            <FamIcon name="gift" size={24} color={colors.gold} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.wrapTitle}>Your family wrap</Text>
@@ -306,6 +310,7 @@ const styles = themedStyles(() => ({
   cheerText: { flex: 1, fontSize: 14, lineHeight: 19, color: colors.navy },
   checkRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 36 },
   checkName: { flex: 1, fontSize: 14, fontWeight: "600", color: colors.navy },
+  doneRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   done: { fontSize: 13, fontWeight: "700", color: colors.sageDark },
   notYet: { fontSize: 13, color: colors.slate500 },
   wrapRow: { flexDirection: "row", alignItems: "center", gap: 12 },

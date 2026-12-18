@@ -7,6 +7,7 @@ import Animated, { ZoomIn } from "react-native-reanimated";
 
 import { colors, fonts, themedStyles } from "@/constants/archive";
 import { BADGES, type Overview } from "@/lib/familyFun";
+import { FamIcon } from "./icons";
 import { CardHead, FunCard } from "./ui";
 
 export default function Badges({ ov }: { ov: Overview }) {
@@ -15,7 +16,7 @@ export default function Badges({ ov }: { ov: Overview }) {
 
   return (
     <FunCard tone="gold" delay={220}>
-      <CardHead emoji="🏆" title="Family badges" sub={`${earned} of ${BADGES.length} earned together. Tap one to see how.`} />
+      <CardHead icon="trophy" title="Family badges" sub={`${earned} of ${BADGES.length} earned together. Tap one to see how.`} />
       <View style={styles.grid}>
         {BADGES.map((b, i) => {
           const at = ov.badges[b.id];
@@ -28,7 +29,7 @@ export default function Badges({ ov }: { ov: Overview }) {
                 accessibilityRole="button"
                 accessibilityLabel={`${b.title}: ${on ? "earned" : "not yet"}. ${b.hint}`}
               >
-                <Text style={[styles.emoji, !on && { opacity: 0.35 }]}>{b.emoji}</Text>
+                <FamIcon name={b.icon} size={26} color={on ? colors.gold : colors.slate400} />
               </Pressable>
               <Text style={[styles.name, !on && { color: colors.slate400 }]} numberOfLines={2}>
                 {b.title}
@@ -52,7 +53,6 @@ const styles = themedStyles(() => ({
   badge: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", borderWidth: 2 },
   badgeOn: { backgroundColor: "#fff8e6", borderColor: colors.gold },
   badgeOff: { backgroundColor: "rgba(15,23,42,0.04)", borderColor: "rgba(15,23,42,0.1)", borderStyle: "dashed" },
-  emoji: { fontSize: 26 },
   name: { marginTop: 5, fontFamily: fonts.serif, fontSize: 12, lineHeight: 15, color: colors.navy, textAlign: "center" },
   hint: { marginTop: 3, fontSize: 10.5, lineHeight: 13, color: colors.slate500, textAlign: "center" },
 }));

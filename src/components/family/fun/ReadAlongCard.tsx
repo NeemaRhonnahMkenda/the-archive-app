@@ -11,12 +11,12 @@ import { colors, fonts, tc, themedStyles } from "@/constants/archive";
 import { confirmDialog } from "@/lib/dialog";
 import type { MemberMeta } from "@/lib/family";
 import {
-    createReadAlong,
-    deleteReadAlong,
-    hoursLabel,
-    rsvp,
-    type Overview,
-    type ReadAlong,
+  createReadAlong,
+  deleteReadAlong,
+  hoursLabel,
+  rsvp,
+  type Overview,
+  type ReadAlong,
 } from "@/lib/familyFun";
 import { CardHead, Chip, FunButton, FunCard } from "./ui";
 
@@ -66,7 +66,7 @@ export default function ReadAlongCard({
   return (
     <FunCard tone="navy" delay={180}>
       <CardHead
-        emoji="🌙"
+        icon="moon"
         title="Read-along nights"
         sub="Same time, different books, reading together"
         light
@@ -85,7 +85,7 @@ export default function ReadAlongCard({
         const live = new Date(r.starts_at).getTime() <= now;
         return (
           <View key={r.id} style={styles.event}>
-            <Text style={styles.when}>{live ? "🔴 ON NOW" : whenLabel(r.starts_at).toUpperCase()}</Text>
+            <Text style={styles.when}>{live ? "ON NOW" : whenLabel(r.starts_at).toUpperCase()}</Text>
             <Text style={styles.title}>{r.title}</Text>
             {!!r.note && <Text style={styles.note}>{r.note}</Text>}
             <View style={styles.goingRow}>
@@ -130,7 +130,7 @@ export default function ReadAlongCard({
                   <Text style={styles.goingText}>{joined.length} read that evening</Text>
                 </View>
                 <Text style={styles.together}>
-                  {pages ? `${pages.toLocaleString()} pages together` : `${hoursLabel(minutes)} together`} 🎉
+                  {pages ? `${pages.toLocaleString()} pages together` : `${hoursLabel(minutes)} together`}
                 </Text>
               </>
             ) : (
@@ -223,7 +223,7 @@ function PlanSheet({ open, onClose, showToast }: { open: boolean; onClose: () =>
         </View>
         <Text style={styles.label}>Name and note (optional)</Text>
         <TextInput value={title} onChangeText={setTitle} placeholder="Sunday night reads" placeholderTextColor={tc(colors.slate400)} maxLength={80} style={styles.input} />
-        <TextInput value={note} onChangeText={setNote} placeholder="Bring tea and blankets ☕" placeholderTextColor={tc(colors.slate400)} maxLength={280} style={[styles.input, { marginTop: 8 }]} />
+        <TextInput value={note} onChangeText={setNote} placeholder="Bring tea and blankets" placeholderTextColor={tc(colors.slate400)} maxLength={280} style={[styles.input, { marginTop: 8 }]} />
         <FunButton label="Plan it" kind="navy" onPress={save} busy={saving} disabled={inPast} style={{ marginTop: 16 }} />
       </ScrollView>
     </Sheet>

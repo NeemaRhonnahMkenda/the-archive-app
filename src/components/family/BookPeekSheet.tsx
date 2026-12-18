@@ -132,7 +132,7 @@ export default function BookPeekSheet({
           >
             {borrowing && <ActivityIndicator size="small" color={tc(colors.cream)} />}
             <Text style={styles.btnNavyText} numberOfLines={1}>
-              {borrowing ? "Asking…" : `🤝 Borrow from ${owner.name.replace(/^@/, "")}`}
+              {borrowing ? "Asking…" : `Borrow from ${owner.name.replace(/^@/, "")}`}
             </Text>
           </Pressable>
         )}

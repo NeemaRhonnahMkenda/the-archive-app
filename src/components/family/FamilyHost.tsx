@@ -96,7 +96,7 @@ async function reschedule(ov: Overview, userId: string, names: Map<string, strin
     plan.push({
       id: `${PREFIX}ra-${r.id}`,
       when: new Date(start.getTime() - 15 * 60_000),
-      title: "Read-along in 15 minutes 🌙",
+      title: "Read-along in 15 minutes",
       body: `"${r.title}" starts soon. Grab your book!`,
     });
   }
@@ -109,7 +109,7 @@ async function reschedule(ov: Overview, userId: string, names: Map<string, strin
       plan.push({
         id: `${PREFIX}due2-${l.id}`,
         when: at(l.due_on, 9, -2),
-        title: "Book due back soon 📚",
+        title: "Book due back soon",
         body: `"${l.book.title}" is due back to ${owner} in 2 days.`,
       });
       plan.push({
@@ -150,7 +150,7 @@ async function reschedule(ov: Overview, userId: string, names: Map<string, strin
     await Notifications.scheduleNotificationAsync({
       identifier: `${PREFIX}cheer-${c.id}`,
       content: {
-        title: c.kind === "clap" ? `${who} cheered you on 👏` : `${who} says keep going! 💪`,
+        title: c.kind === "clap" ? `${who} cheered you on` : `${who} says keep going!`,
         body: "Open the Family page to cheer them back.",
         data: { url: "/family" },
       },

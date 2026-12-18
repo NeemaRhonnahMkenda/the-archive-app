@@ -3,6 +3,7 @@
 // plus everything worked out on the phone (streaks, leaderboard titles, badges,
 // taste match, family stats, overlaps and Archie's family greeting).
 
+import type { FamIconName } from "@/components/family/fun/icons";
 import type { ArchieMood } from "@/lib/archie";
 import { addDays, localDateString } from "@/lib/diary";
 import type { FamilyBook, MemberMeta } from "@/lib/family";
@@ -214,7 +215,17 @@ export interface Wrap {
   busiest_day: string | null;
 }
 
+/** Reactions are stored by these keys (see family-fun.sql); the page draws them as line icons */
 export const REACTIONS = ["👏", "📚", "🔥", "❤️"] as const;
+export const REACTION_META: Record<
+  (typeof REACTIONS)[number],
+  { icon: FamIconName; label: string; color: string }
+> = {
+  "👏": { icon: "star", label: "Well done", color: "#c69a3d" },
+  "📚": { icon: "book", label: "Want to read it", color: "#5f7a62" },
+  "🔥": { icon: "flame", label: "On fire", color: "#d0743c" },
+  "❤️": { icon: "heart", label: "Love it", color: "#c0566b" },
+};
 
 // ============================================================
 // Errors: the SQL functions raise friendly messages; show those
@@ -638,7 +649,7 @@ export function familyGreeting(
             : "happy";
 
   const headline = everyone
-    ? "Everyone read today! 🎉"
+    ? "Everyone read today!"
     : best && best.streak >= 3
       ? `${best.m.user_id === myId ? "You're" : `${firstName(metaFor(best.m.user_id))}'s`} on a ${best.streak}-day streak!`
       : weekMinutes > 0
@@ -659,7 +670,7 @@ export interface BoardRow {
   user_id: string;
   value: number;
   title: string;
-  emoji: string;
+  icon: FamIconName;
   hint: string;
 }
 
@@ -667,16 +678,16 @@ export function leaderboard(ov: Overview, metric: BoardMetric): BoardRow[] {
   const ms = ov.members;
   const taken = new Map<
     string,
-    { title: string; emoji: string; hint: string }
+    { title: string; icon: FamIconName; hint: string }
   >();
   const give = (
     pick: MemberStats | undefined,
     title: string,
-    emoji: string,
+    icon: FamIconName,
     hint: string,
   ) => {
     if (pick && !taken.has(pick.user_id))
-      taken.set(pick.user_id, { title, emoji, hint });
+      taken.set(pick.user_id, { title, icon, hint });
   };
   const top = <T>(list: T[], score: (x: T) => number) =>
     [...list]
@@ -687,13 +698,13 @@ export function leaderboard(ov: Overview, metric: BoardMetric): BoardRow[] {
   give(
     top(free(), (m) => m.pages_week),
     "Page Machine",
-    "📖",
+    "books",
     "Most pages this week",
   );
   give(
     top(free(), (m) => m.days_week),
     "Most Consistent",
-    "📅",
+    "calendar",
     "Read on the most days",
   );
   give(
@@ -703,25 +714,25 @@ export function leaderboard(ov: Overview, metric: BoardMetric): BoardRow[] {
         : 0,
     ),
     "Comeback Reader",
-    "🚀",
+    "trend",
     "Way up on last week",
   );
   give(
     top(free(), (m) => (m.genres_week >= 2 ? m.genres_week : 0)),
     "Genre Explorer",
-    "🧭",
+    "globe",
     "Most genres this week",
   );
   give(
     top(free(), (m) => m.minutes_week),
     "Night Owl",
-    "🦉",
+    "moon",
     "Putting in the hours",
   );
   for (const m of free()) {
     if (m.minutes_week > 0 || m.pages_week > 0)
-      give(m, "Steady Reader", "🌱", "Every page counts");
-    else give(m, "Saving Up", "☕", "A fresh week awaits");
+      give(m, "Steady Reader", "sprout", "Every page counts");
+    else give(m, "Saving Up", "cup", "A fresh week awaits");
   }
 
   return ms
@@ -752,73 +763,73 @@ export type BadgeId =
 
 export const BADGES: {
   id: BadgeId;
-  emoji: string;
+  icon: FamIconName;
   title: string;
   hint: string;
 }[] = [
   {
     id: "everyone_today",
-    emoji: "🌟",
+    icon: "users",
     title: "All Together",
     hint: "Every member read on the same day",
   },
   {
     id: "week_together",
-    emoji: "🔥",
+    icon: "flame",
     title: "Family Fire",
     hint: "Everyone read every day for a week",
   },
   {
     id: "pages_1000_week",
-    emoji: "📚",
+    icon: "books",
     title: "1,000 Pages",
     hint: "1,000 family pages in one week",
   },
   {
     id: "hours_24_month",
-    emoji: "⏳",
+    icon: "hourglass",
     title: "A Whole Day",
     hint: "24 family hours in one month",
   },
   {
     id: "first_club",
-    emoji: "🏆",
+    icon: "trophy",
     title: "Club Finishers",
     hint: "Finish your first book club book",
   },
   {
     id: "first_readalong",
-    emoji: "🌙",
+    icon: "moon",
     title: "Read-Along",
     hint: "Plan your first read-along night",
   },
   {
     id: "first_rec",
-    emoji: "💌",
+    icon: "envelope",
     title: "Matchmaker",
     hint: "Recommend a book to family",
   },
   {
     id: "first_loan",
-    emoji: "🤝",
+    icon: "swap",
     title: "Sharing Shelves",
     hint: "Lend a book to family",
   },
   {
     id: "challenge_done",
-    emoji: "🎯",
+    icon: "target",
     title: "Goal Getters",
     hint: "Complete a family challenge",
   },
   {
     id: "shelf_100",
-    emoji: "🏛️",
+    icon: "columns",
     title: "100 Books",
     hint: "100 books across the family",
   },
   {
     id: "shelf_500",
-    emoji: "🏰",
+    icon: "crown",
     title: "Grand Library",
     hint: "500 books across the family",
   },
@@ -945,7 +956,7 @@ export function tasteMatches(
 
 export function moodWord(mood: string | null) {
   const m = mood ? moodMeta(mood) : null;
-  return m ? `${m.label.toLowerCase()} ${m.emoji}` : "";
+  return m ? m.label.toLowerCase() : "";
 }
 
 // ============================================================

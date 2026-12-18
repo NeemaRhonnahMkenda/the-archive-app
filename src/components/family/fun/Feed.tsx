@@ -1,6 +1,6 @@
 // src/components/family/fun/Feed.tsx
 // The family activity feed: "Mum finished Circe ★★★★½", "Hez started Piranesi",
-// "Dad added 3 books"... with 👏 📚 🔥 ❤️ reactions on each.
+// "Dad added 3 books"... with four reactions on each (well done, want to read, on fire, love it).
 
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
@@ -12,13 +12,15 @@ import Avatar from "@/components/family/Avatar";
 import { colors, fonts, tc, themedStyles } from "@/constants/archive";
 import type { MemberMeta } from "@/lib/family";
 import {
-    BADGES,
-    REACTIONS,
-    react,
-    relativeDay,
-    stars,
-    type FeedItem,
+  BADGES,
+  react,
+  REACTION_META,
+  REACTIONS,
+  relativeDay,
+  stars,
+  type FeedItem,
 } from "@/lib/familyFun";
+import { FamIcon } from "./icons";
 import { CardHead, FunCard, MiniCover } from "./ui";
 
 const PAGE = 8;
@@ -36,9 +38,9 @@ function describe(item: FeedItem, who: string) {
       return { text: n === 1 ? `${who} added ${title}` : `${who} added ${n} books`, tail: "" };
     }
     case "club_started":
-      return { text: `${who} started a book club: ${title}`, tail: "📚" };
+      return { text: `${who} started a book club: ${title}`, tail: "" };
     case "club_finished":
-      return { text: `The family finished ${title}`, tail: item.rating ? `Group rating ${stars(item.rating)}` : "🏆" };
+      return { text: `The family finished ${title}`, tail: item.rating ? `Group rating ${stars(item.rating)}` : "" };
     case "readalong":
       return {
         text: `${who} planned a read-along: “${String(extra.title ?? "")}”`,
@@ -47,10 +49,10 @@ function describe(item: FeedItem, who: string) {
           : "",
       };
     case "challenge":
-      return { text: `${who} set a family challenge: “${String(extra.title ?? "")}”`, tail: "🎯" };
+      return { text: `${who} set a family challenge: “${String(extra.title ?? "")}”`, tail: "" };
     case "badge": {
       const b = BADGES.find((x) => x.id === extra.badge);
-      return { text: `The family earned a badge: ${b?.title ?? "New badge"}`, tail: b?.emoji ?? "🏅" };
+      return { text: `The family earned a badge: ${b?.title ?? "New badge"}`, tail: "" };
     }
   }
 }
@@ -92,7 +94,7 @@ export default function Feed({
 
   return (
     <FunCard delay={120}>
-      <CardHead emoji="✨" title="Family feed" sub="What everyone's been up to. Tap to react." />
+      <CardHead icon="users" title="Family feed" sub="What everyone's been up to. Tap to react." />
       {items === null ? (
         <View style={{ gap: 10, marginTop: 14 }}>
           {[0, 1, 2].map((i) => (
@@ -122,7 +124,7 @@ export default function Feed({
                       <Avatar name={meta.name} color={tc(meta.color)} imageUrl={meta.avatarUrl} size="md" />
                     ) : (
                       <View style={styles.familyDot}>
-                        <Text style={{ fontSize: 18 }}>🏡</Text>
+                        <FamIcon name="home" size={19} color={colors.gold} />
                       </View>
                     )}
                   </View>
@@ -149,9 +151,9 @@ export default function Feed({
                             style={[styles.react, mine && styles.reactOn, !count && styles.reactIdle]}
                             accessibilityRole="button"
                             accessibilityState={{ selected: mine }}
-                            accessibilityLabel={`${emoji} ${count}${r ? ` from ${r.users.map((u) => metaFor(u).label).join(", ")}` : ""}`}
+                            accessibilityLabel={`${REACTION_META[emoji].label} ${count}${r ? ` from ${r.users.map((u) => metaFor(u).label).join(", ")}` : ""}`}
                           >
-                            <Text style={styles.reactEmoji}>{emoji}</Text>
+                            <FamIcon name={REACTION_META[emoji].icon} size={15} color={REACTION_META[emoji].color} strokeWidth={mine ? 2.2 : 1.6} />
                             {count > 0 && (
                               <Animated.Text key={count} entering={ZoomIn.duration(160)} style={[styles.reactCount, mine && { color: tc(colors.sageDark) }]}>
                                 {count}
@@ -224,7 +226,6 @@ const styles = themedStyles(() => ({
   },
   reactIdle: { opacity: 0.55 },
   reactOn: { backgroundColor: colors.sageSoft, borderColor: colors.sage, opacity: 1 },
-  reactEmoji: { fontSize: 13 },
   reactCount: { fontSize: 12, fontWeight: "700", color: colors.slate600 },
   more: { alignSelf: "center", marginTop: 12, paddingHorizontal: 16, paddingVertical: 8 },
   moreText: { fontSize: 14, fontWeight: "600", color: colors.sageDark },

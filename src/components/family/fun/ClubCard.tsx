@@ -13,16 +13,17 @@ import { colors, fonts, tc, themedStyles } from "@/constants/archive";
 import { confirmDialog } from "@/lib/dialog";
 import type { FamilyBook, MemberMeta } from "@/lib/family";
 import {
-    addClubNote,
-    finishClub,
-    loadClubNotes,
-    saveClubProgress,
-    stars,
-    startClub,
-    type Club,
-    type ClubNote,
-    type Overview,
+  addClubNote,
+  finishClub,
+  loadClubNotes,
+  saveClubProgress,
+  stars,
+  startClub,
+  type Club,
+  type ClubNote,
+  type Overview,
 } from "@/lib/familyFun";
+import { FamIcon } from "./icons";
 import { CardHead, Chip, FunButton, FunCard, MiniCover } from "./ui";
 
 type Toast = (type: "success" | "error", message: string) => void;
@@ -62,7 +63,7 @@ export default function ClubCard({
     if (!ok) return;
     try {
       await finishClub(active.id);
-      showToast("success", "Book club finished! 🏆");
+      showToast("success", "Book club finished!");
     } catch (e) {
       showToast("error", (e as Error).message);
     }
@@ -70,7 +71,7 @@ export default function ClubCard({
 
   return (
     <FunCard tone="lilac" delay={160}>
-      <CardHead emoji="📚" title="Family book club" sub={active ? "One book, read together" : "Pick one book everyone reads"} />
+      <CardHead icon="books" title="Family book club" sub={active ? "One book, read together" : "Pick one book everyone reads"} />
 
       {!active ? (
         <View style={styles.empty}>
@@ -110,7 +111,10 @@ export default function ClubCard({
                   );
                 })}
               <Text style={[styles.trackEnd, { left: 0 }]}>Start</Text>
-              <Text style={[styles.trackEnd, { right: 0 }]}>The end 🏁</Text>
+              <View style={[styles.trackEndRow, { right: 0 }]}>
+                <Text style={styles.trackEndText}>The end</Text>
+                <FamIcon name="flag" size={12} color={colors.slate400} />
+              </View>
             </View>
           ) : null}
 
@@ -144,11 +148,11 @@ export default function ClubCard({
 
           <View style={styles.actions}>
             <FunButton label={me?.joined ? "Update my page" : "Join in"} kind="navy" style={{ flex: 1 }} onPress={() => setProgress(true)} />
-            <FunButton label={`💬 Notes${active.notes ? ` (${active.notes})` : ""}`} kind="outline" style={{ flex: 1 }} onPress={() => setNotes(true)} />
+            <FunButton label={`Notes${active.notes ? ` (${active.notes})` : ""}`} kind="outline" style={{ flex: 1 }} onPress={() => setNotes(true)} />
           </View>
           {active.started_by === userId && (
             <FunButton
-              label={allDone ? "🏆 Everyone's done: finish the club" : "Finish the club"}
+              label={allDone ? "Everyone's done: finish the club" : "Finish the club"}
               kind={allDone ? "gold" : "ghost"}
               small
               style={{ marginTop: 10 }}
@@ -165,10 +169,13 @@ export default function ClubCard({
             const rs = c.progress.filter((p) => p.rating != null);
             const avg = rs.length ? Math.round((rs.reduce((s, p) => s + Number(p.rating), 0) / rs.length) * 4) / 4 : null;
             return (
-              <Text key={c.id} style={styles.past} numberOfLines={1}>
-                🏆 {c.title}
-                {avg ? `  ${stars(avg)}` : ""}
-              </Text>
+              <View key={c.id} style={styles.pastRow}>
+                <FamIcon name="trophy" size={14} color={colors.gold} />
+                <Text style={styles.past} numberOfLines={1}>
+                  {c.title}
+                  {avg ? `  ${stars(avg)}` : ""}
+                </Text>
+              </View>
             );
           })}
         </View>
@@ -229,7 +236,7 @@ function StartClubSheet({
     setBusy(b.id);
     try {
       await startClub(b.id);
-      showToast("success", `Book club started: "${b.title}" 📚`);
+      showToast("success", `Book club started: "${b.title}"`);
       onClose();
     } catch (e) {
       showToast("error", (e as Error).message);
@@ -311,7 +318,7 @@ function ProgressSheet({
     setSaving(true);
     try {
       await saveClubProgress(club.id, n, chapter.trim() || null, done ? rating : null);
-      showToast("success", done ? "Finished! 🎉" : "Progress saved.");
+      showToast("success", done ? "Finished!" : "Progress saved.");
       onClose();
     } catch (e) {
       showToast("error", (e as Error).message);
@@ -446,7 +453,10 @@ function NotesSheet({
                   <Text style={styles.notePage}>p. {n.page}</Text>
                 </View>
                 {n.locked ? (
-                  <Text style={styles.lockedText}>🔒 Unlocks when you reach page {n.page}</Text>
+                  <View style={styles.lockedRow}>
+                    <FamIcon name="lock" size={14} color={colors.slate400} />
+                    <Text style={styles.lockedText}>Unlocks when you reach page {n.page}</Text>
+                  </View>
                 ) : (
                   <Text style={styles.noteBody}>{n.body}</Text>
                 )}
@@ -500,6 +510,8 @@ const styles = themedStyles(() => ({
   },
   marker: { position: "absolute", marginLeft: -13 },
   trackEnd: { position: "absolute", bottom: 0, fontSize: 11, color: colors.slate400 },
+  trackEndRow: { position: "absolute", bottom: 0, flexDirection: "row", alignItems: "center", gap: 4 },
+  trackEndText: { fontSize: 11, color: colors.slate400 },
   personRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   personName: { flex: 1, fontSize: 13.5, fontWeight: "600", color: colors.navy },
   personPage: { fontSize: 13, color: colors.slate600 },
@@ -507,7 +519,8 @@ const styles = themedStyles(() => ({
   groupText: { fontSize: 13.5, color: colors.navy, textAlign: "center", fontWeight: "600" },
   actions: { flexDirection: "row", gap: 10, marginTop: 14 },
   pastLabel: { fontSize: 11, letterSpacing: 1.5, fontWeight: "700", color: colors.slate400 },
-  past: { marginTop: 4, fontSize: 13.5, color: colors.slate600 },
+  pastRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+  past: { flex: 1, fontSize: 13.5, color: colors.slate600 },
   input: {
     height: 48,
     borderRadius: 14,
@@ -561,6 +574,7 @@ const styles = themedStyles(() => ({
   noteWho: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.navy },
   notePage: { fontSize: 12, fontWeight: "600", color: colors.slate400 },
   noteBody: { marginTop: 6, fontSize: 14, lineHeight: 20, color: colors.navy },
-  lockedText: { marginTop: 6, fontSize: 13, color: colors.slate500, fontStyle: "italic" },
+  lockedRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+  lockedText: { fontSize: 13, color: colors.slate500, fontStyle: "italic" },
   composer: { flexDirection: "row", gap: 8, marginTop: 12, alignItems: "flex-start" },
 }));

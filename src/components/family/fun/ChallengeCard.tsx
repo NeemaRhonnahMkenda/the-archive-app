@@ -12,12 +12,13 @@ import { confirmDialog } from "@/lib/dialog";
 import { addDays, localDateString } from "@/lib/diary";
 import type { MemberMeta } from "@/lib/family";
 import {
-    challengeTotal,
-    createChallenge,
-    deleteChallenge,
-    type Challenge,
-    type Overview,
+  challengeTotal,
+  createChallenge,
+  deleteChallenge,
+  type Challenge,
+  type Overview,
 } from "@/lib/familyFun";
+import { FamIcon } from "./icons";
 import { CardHead, Chip, FunButton, FunCard } from "./ui";
 
 const UNIT: Record<Challenge["kind"], [string, string]> = {
@@ -64,7 +65,7 @@ function StackedRing({ c, metaFor, size = 132 }: { c: Challenge; metaFor: (id: s
           />
         ))}
       </Svg>
-      <Text style={styles.ringBig}>{done ? "🎉" : fmt(c.kind, total)}</Text>
+      {done ? <FamIcon name="check" size={34} color={colors.sageDark} strokeWidth={2} /> : <Text style={styles.ringBig}>{fmt(c.kind, total)}</Text>}
       <Text style={styles.ringSmall}>
         {done ? "Done!" : `of ${c.target.toLocaleString()} ${unit(c.kind, c.target)}`}
       </Text>
@@ -105,7 +106,7 @@ export default function ChallengeCard({
   return (
     <FunCard tone="sage" delay={140}>
       <CardHead
-        emoji="🎯"
+        icon="target"
         title="Family challenge"
         sub="One goal, everyone chipping in"
         right={<FunButton label="+ New" kind="outline" small onPress={() => setSheet(true)} />}
@@ -131,7 +132,7 @@ export default function ChallengeCard({
                   {c.starts_on > ov.today
                     ? `Starts ${new Date(`${c.starts_on}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
                     : daysLeft < 0
-                      ? `Ended · ${total >= c.target ? "completed! 🎉" : `${fmt(c.kind, total)} ${unit(c.kind, total)}`}`
+                      ? `Ended · ${total >= c.target ? "completed!" : `${fmt(c.kind, total)} ${unit(c.kind, total)}`}`
                       : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left · ${fmt(c.kind, Math.max(0, c.target - total))} to go`}
                 </Text>
                 <View style={{ marginTop: 8, gap: 4 }}>
@@ -229,7 +230,7 @@ function NewChallengeSheet({
           {(["books", "hours", "pages"] as const).map((k) => (
             <Chip
               key={k}
-              label={k === "books" ? "📚 Books finished" : k === "hours" ? "⏱️ Hours read" : "📄 Pages read"}
+              label={k === "books" ? "Books finished" : k === "hours" ? "Hours read" : "Pages read"}
               active={kind === k}
               onPress={() => {
                 setKind(k);

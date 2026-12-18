@@ -10,11 +10,11 @@ import Sheet from "@/components/book/Sheet";
 import { colors, fonts, themedStyles } from "@/constants/archive";
 import type { MemberMeta } from "@/lib/family";
 import {
-    cheer,
-    currentProgress,
-    hoursLabel,
-    streakOf,
-    type Overview,
+  cheer,
+  currentProgress,
+  hoursLabel,
+  streakOf,
+  type Overview,
 } from "@/lib/familyFun";
 import { CardHead, FunButton, FunCard, MemberRing, MiniCover } from "./ui";
 
@@ -57,7 +57,7 @@ export default function ReadingNow({
 
   return (
     <FunCard delay={60}>
-      <CardHead emoji="📖" title="Who's reading now" sub="Rings show how far through their book everyone is" />
+      <CardHead icon="book" title="Who's reading now" sub="Rings show how far through their book everyone is" />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -106,9 +106,9 @@ export default function ReadingNow({
             ? (() => {
                 const p = streakOf(selected, ov.today);
                 return p.streak
-                  ? `${p.streak}-day streak${p.readToday ? " · read today ✓" : " · not yet today"}`
+                  ? `${p.streak}-day streak${p.readToday ? " · read today" : " · not yet today"}`
                   : p.readToday
-                    ? "Read today ✓"
+                    ? "Read today"
                     : "No streak going right now";
               })()
             : ""
@@ -153,14 +153,14 @@ export default function ReadingNow({
               ) : (
                 <View style={{ flexDirection: "row", gap: 10 }}>
                   <FunButton
-                    label="👏 Cheer"
+                    label="Cheer them on"
                     kind="gold"
                     style={{ flex: 1 }}
                     busy={sending === "clap"}
                     onPress={() => send(selected.user_id, "clap")}
                   />
                   <FunButton
-                    label="💪 Keep going!"
+                    label="Keep going!"
                     kind="outline"
                     style={{ flex: 1 }}
                     busy={sending === "keep_going"}

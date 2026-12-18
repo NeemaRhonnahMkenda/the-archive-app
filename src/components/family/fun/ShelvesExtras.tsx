@@ -47,7 +47,7 @@ export default function ShelvesExtras({
   return (
     <View style={{ marginBottom: 22 }}>
       <FunCard tone="navy">
-        <CardHead emoji="📊" title="Family stats" sub="Everyone's shelves added up" light />
+        <CardHead icon="chart" title="Family stats" sub="Everyone's shelves added up" light />
         <View style={styles.tiles}>
           {tiles.map(([v, l]) => (
             <View key={l} style={styles.tile}>
@@ -64,7 +64,7 @@ export default function ShelvesExtras({
       </FunCard>
 
       <FunCard>
-        <CardHead emoji="🔁" title="Overlap finder" sub="Spot double copies before anyone buys a third" />
+        <CardHead icon="layers" title="Overlap finder" sub="Spot double copies before anyone buys a third" />
         <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
           <Chip label={`Owned twice  ${duplicates.length}`} active={tab === "dupes"} onPress={() => setTab("dupes")} />
           <Chip label={`Everyone's read  ${everyoneRead.length}`} active={tab === "all"} onPress={() => setTab("all")} />

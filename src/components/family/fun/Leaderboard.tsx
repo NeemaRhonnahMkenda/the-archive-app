@@ -9,6 +9,7 @@ import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import { colors, fonts, tc, themedStyles } from "@/constants/archive";
 import type { MemberMeta } from "@/lib/family";
 import { hoursLabel, leaderboard, streakOf, type BoardMetric, type Overview } from "@/lib/familyFun";
+import { FamIcon } from "./icons";
 import { CardHead, Chip, FunCard, MemberRing } from "./ui";
 
 export default function Leaderboard({
@@ -26,13 +27,13 @@ export default function Leaderboard({
   return (
     <FunCard delay={200}>
       <CardHead
-        emoji="🏅"
+        icon="trophy"
         title="This week's titles"
         sub={`Since Monday ${weekStart}. Everyone gets one!`}
       />
       <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
-        <Chip label="⏱️ Minutes" active={metric === "minutes"} onPress={() => setMetric("minutes")} />
-        <Chip label="📄 Pages" active={metric === "pages"} onPress={() => setMetric("pages")} />
+        <Chip label="Minutes" active={metric === "minutes"} onPress={() => setMetric("minutes")} />
+        <Chip label="Pages" active={metric === "pages"} onPress={() => setMetric("pages")} />
       </View>
       <View style={{ marginTop: 8 }}>
         {rows.map((r) => {
@@ -44,7 +45,7 @@ export default function Leaderboard({
               <MemberRing meta={meta} avatarSize="md" streak={s.streak} readToday={s.readToday} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={styles.titleRow}>
-                  <Text style={styles.badge}>{r.emoji}</Text>
+                  <FamIcon name={r.icon} size={16} color={colors.gold} strokeWidth={1.8} />
                   <Text style={styles.title} numberOfLines={1}>
                     {r.title}
                   </Text>
@@ -77,7 +78,6 @@ const styles = themedStyles(() => ({
     borderBottomColor: "rgba(15,23,42,0.06)",
   },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  badge: { fontSize: 16 },
   title: { flexShrink: 1, fontFamily: fonts.serif, fontSize: 16, color: colors.navy },
   name: { marginTop: 1, fontSize: 12, color: colors.slate500 },
   bar: { height: 6, borderRadius: 3, marginTop: 6, backgroundColor: "rgba(15,23,42,0.07)", overflow: "hidden" },

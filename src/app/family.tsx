@@ -1,10 +1,10 @@
 // src/app/family.tsx
 // Family library: everyone keeps their own shelves; here you see every book the family owns.
 // Three tabs:
+//   Shelves:  family stats, overlap finder, and the shared shelves (filter, search, invite)
 //   Together: Archie's family greeting, who's reading now, cheers, the feed, challenge,
 //             book club, read-along nights, this week's titles, badges and the monthly wrap
 //   Share:    recommendations, lending, gift ideas from wishlists, taste match
-//   Shelves:  family stats, overlap finder, and the shared shelves (filter, search, invite)
 // Phones: one column. Tablets: shelves with a sidebar.
 
 import { goToMainPage } from "@/lib/nav";
@@ -34,6 +34,7 @@ import MembersCard from "@/components/family/MembersCard";
 import ShareTab from "@/components/family/fun/ShareTab";
 import ShelvesExtras from "@/components/family/fun/ShelvesExtras";
 import TogetherTab from "@/components/family/fun/TogetherTab";
+import { FamIcon, type FamIconName } from "@/components/family/fun/icons";
 import ProfileMenu from "@/components/nav/ProfileMenu";
 import { bd, bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import {
@@ -67,10 +68,10 @@ const WIDE = 960; // sidebar from here
 const SIDEBAR = 330;
 
 type Tab = "together" | "share" | "shelves";
-const TABS: { id: Tab; label: string; emoji: string }[] = [
-  { id: "together", label: "Together", emoji: "✨" },
-  { id: "share", label: "Share", emoji: "🤝" },
-  { id: "shelves", label: "Shelves", emoji: "📚" },
+const TABS: { id: Tab; label: string; icon: FamIconName }[] = [
+  { id: "shelves", label: "Shelves", icon: "books" },
+  { id: "together", label: "Together", icon: "users" },
+  { id: "share", label: "Share", icon: "swap" },
 ];
 
 const keysOf = (b: FamilyBook): BookKeys => ({
@@ -115,7 +116,7 @@ export default function FamilyPage() {
   const [borrowing, setBorrowing] = useState(false);
 
   // Tabs; refreshKey tells the Together and Share tabs to reload on pull-to-refresh
-  const [tab, setTab] = useState<Tab>("together");
+  const [tab, setTab] = useState<Tab>("shelves");
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [toast, setToast] = useState<ToastState>(null);
@@ -927,7 +928,7 @@ export default function FamilyPage() {
                       accessibilityRole="tab"
                       accessibilityState={{ selected: on }}
                     >
-                      <Text style={styles.tabEmoji}>{t.emoji}</Text>
+                      <FamIcon name={t.icon} size={17} color={on ? colors.goldLight : colors.slate500} strokeWidth={on ? 1.8 : 1.5} />
                       <Text
                         style={[styles.tabText, on && styles.tabTextOn]}
                         maxFontSizeMultiplier={1.2}
@@ -1092,7 +1093,6 @@ const styles = themedStyles(() => ({
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
   },
-  tabEmoji: { fontSize: 14 },
   tabText: { fontSize: 14, fontWeight: "600", color: colors.slate600 },
   tabTextOn: { color: colors.cream, fontWeight: "700" },
   screen: { flex: 1, backgroundColor: colors.cream },

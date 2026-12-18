@@ -145,7 +145,7 @@ export default function WrapSheet({
                 <View style={[card.row, { marginTop: 12 * s, padding: 10 * s, borderRadius: 14 * s, gap: 10 * s }]}>
                   <Avatar name={metaFor(topReader[0]).name} color={metaFor(topReader[0]).color} imageUrl={metaFor(topReader[0]).avatarUrl} size="md" />
                   <View style={{ flex: 1 }}>
-                    <Text style={[card.rowLabel, { fontSize: 9 * s }]}>TOP READER 👑</Text>
+                    <Text style={[card.rowLabel, { fontSize: 9 * s }]}>TOP READER</Text>
                     <Text style={[card.rowValue, { fontSize: 15 * s }]} numberOfLines={1}>
                       {metaFor(topReader[0]).name.replace(/^@/, "")}
                     </Text>
@@ -160,7 +160,7 @@ export default function WrapSheet({
                 <View style={[card.row, { marginTop: 8 * s, padding: 10 * s, borderRadius: 14 * s, gap: 10 * s }]}>
                   <MiniCover book={wrap.loved} width={36 * s} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[card.rowLabel, { fontSize: 9 * s }]}>MOST-LOVED BOOK ❤️</Text>
+                    <Text style={[card.rowLabel, { fontSize: 9 * s }]}>MOST-LOVED BOOK</Text>
                     <Text style={[card.rowValue, { fontSize: 15 * s }]} numberOfLines={1}>
                       {wrap.loved.title}
                     </Text>
