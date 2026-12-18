@@ -1,7 +1,9 @@
 // src/lib/archie.ts
 // Archie, The Archive's mascot (a little green book with a gold bookmark), as SVG markup.
 //
-// Eight moods, from best news to worst:
+// Nine moods, from best news to worst:
+//   fired     : on a streak! Flame eyes, huge grin, arms up, little flames rising
+//               (pass a pose to swap his arms for dancing; frames flicker the flames)
 //   ecstatic  : big news (goal hit, milestone). Laughing, arms up, sparkles everywhere
 //   celebrate : good news (finished a book). Big smile, arms up, a couple of sparkles
 //   happy     : all is well. Bright open eyes, open smile, a little wave
@@ -14,8 +16,11 @@
 //               Sharp brows, gritted teeth, red cheeks, steam and fists
 //
 // blink: draws the eyes closed (Archie.tsx flips this briefly so he blinks).
+// pose:  "left" / "right" raise one arm and put the other on his hip (for dancing);
+//        frame 0/1 also swaps the flame shapes so fiery eyes flicker.
 
 export type ArchieMood =
+  | "fired"
   | "ecstatic"
   | "celebrate"
   | "happy"
@@ -31,9 +36,22 @@ const TEAR = "#8cc4e8";
 const GOLD = "#e8c873";
 const RED = "#e0574f";
 
+export type ArchiePose = "both" | "left" | "right";
+
+const FLAME_OUT = "#e8743c";
+const FLAME_IN = "#f6c453";
+
+// One flame-shaped eye, centred on (cx, cy). Two frames so it flickers.
+function flameEye(cx: number, cy: number, frame: 0 | 1) {
+  const lean = frame ? 1.2 : -1.2;
+  const outer = `M${cx} ${cy + 5}c-3.6 0-5-2.6-4.4-5.2.5-2.2 2.2-3 2.4-5.6 1.3 1.1 1.7 2.4 1.7 3.6.9-1.5 1.6-3.6 1.2-6.3 ${2.8 + lean} 2 ${4.8 + lean} 5.3 ${4.5 + lean * 0.4} 8.3-.3 3-2 5.2-5.4 5.2z`;
+  const inner = `M${cx} ${cy + 3.6}c-1.7 0-2.5-1.2-2.2-2.6.3-1.2 1.2-1.8 1.4-3.2 ${1.4 + lean * 0.5} 1 ${2.6 + lean * 0.5} 2.4 2.4 3.8-.2 1.2-.6 2-1.6 2z`;
+  return `<path d="${outer}" fill="${FLAME_OUT}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><path d="${inner}" fill="${FLAME_IN}"/>`;
+}
+
 const closedEyes = `<path d="M23.5 29.5h6M36.5 29.5h6" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>`;
 
-function eyes(mood: ArchieMood, blink: boolean) {
+function eyes(mood: ArchieMood, blink: boolean, frame: 0 | 1) {
   if (
     blink &&
     (mood === "happy" ||
@@ -43,6 +61,9 @@ function eyes(mood: ArchieMood, blink: boolean) {
   )
     return closedEyes;
   switch (mood) {
+    case "fired":
+      return `${flameEye(26.5, 27.5, frame)}${flameEye(39.5, 27.5, frame ? 0 : 1)}
+        <path d="M21.5 20.5q3.5-2.4 7.5-1M44.5 20.5q-3.5-2.4-7.5-1" stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
     case "ecstatic":
       // Squeezed shut with laughter: > <
       return `<path d="M23 26.5l5.5 3-5.5 3M43 26.5l-5.5 3 5.5 3" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -77,6 +98,9 @@ function eyes(mood: ArchieMood, blink: boolean) {
 
 function mouth(mood: ArchieMood) {
   switch (mood) {
+    case "fired":
+      // Huge grin with teeth showing
+      return `<path d="M24 35q9 11.5 18 0z" fill="${INK}"/><path d="M25.6 35.6h14.8l-1 1.8H26.6z" fill="#fff"/><path d="M28.5 40.6q4.5 3 9 0" stroke="#e8858a" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
     case "ecstatic":
       return `<path d="M24.5 34q8.5 12 17 0z" fill="${INK}"/><path d="M28.5 39.6q4.5 3.4 9 0" stroke="#e8858a" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
     case "celebrate":
@@ -100,13 +124,31 @@ function mouth(mood: ArchieMood) {
 }
 
 // Little arms coming out of the sides of the book (cover edges at x=11 and x=53)
-function arms(mood: ArchieMood) {
+function arms(mood: ArchieMood, pose: ArchiePose = "both") {
   const s = `stroke="${INK}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
   const hand = (x: number, y: number) =>
     `<circle cx="${x}" cy="${y}" r="2.7" fill="#7a947c" stroke="${INK}" stroke-width="2"/>`;
   const fist = (x: number, y: number) =>
     `<rect x="${x - 2.8}" y="${y - 2.8}" width="5.6" height="5.6" rx="1.8" fill="#7a947c" stroke="${INK}" stroke-width="2"/>`;
+  // Dancing: one arm up, the other on his hip
+  if (
+    pose !== "both" &&
+    (mood === "fired" || mood === "ecstatic" || mood === "celebrate")
+  ) {
+    const up = (left: boolean) =>
+      left
+        ? `<path d="M11 33q-6-4-7.5-15" ${s}/>${hand(3.5, 15.5)}`
+        : `<path d="M53 33q6-4 7.5-15" ${s}/>${hand(60.5, 15.5)}`;
+    const hip = (left: boolean) =>
+      left
+        ? `<path d="M11 31l-6.5 5.5 5 6" ${s}/>${hand(10, 43)}`
+        : `<path d="M53 31l6.5 5.5-5 6" ${s}/>${hand(54, 43)}`;
+    return pose === "left"
+      ? `${up(true)}${hip(false)}`
+      : `${hip(true)}${up(false)}`;
+  }
   switch (mood) {
+    case "fired":
     case "ecstatic":
     case "celebrate":
       // Both arms thrown up
@@ -131,10 +173,17 @@ function arms(mood: ArchieMood) {
   }
 }
 
-function extras(mood: ArchieMood) {
+function extras(mood: ArchieMood, frame: 0 | 1 = 0) {
   const sparkle = (x: number, y: number, r: number) =>
     `<path d="M${x} ${y - r}l${r * 0.3} ${r * 0.7} ${r * 0.7} ${r * 0.3}-${r * 0.7} ${r * 0.3}-${r * 0.3} ${r * 0.7}-${r * 0.3}-${r * 0.7}-${r * 0.7}-${r * 0.3} ${r * 0.7}-${r * 0.3}z" fill="${GOLD}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>`;
+  const ember = (x: number, y: number, r: number) =>
+    `<path d="M${x} ${y + r}c-${r * 0.8} 0-${r * 1.1}-.6-${r}-1.3.1-.6.5-.8.6-1.5.4.3.5.6.5 1 .3-.4.5-1 .4-1.8.8.6 1.4 1.5 1.3 2.4-.1.8-.6 1.2-${r * 0.6} 1.2z" fill="${FLAME_OUT}" stroke="${INK}" stroke-width=".9" stroke-linejoin="round" transform="translate(${x} ${y}) scale(${r / 2.4}) translate(${-x} ${-y})"/>`;
   switch (mood) {
+    case "fired":
+      // Little flames rising around him, swapping places each frame
+      return frame
+        ? `${ember(5, 8, 3)}${ember(60, 26, 2.6)}${ember(57, 4, 2.2)}${sparkle(1, 53, 2.6)}${sparkle(31, 2, 2.4)}`
+        : `${ember(59, 9, 3)}${ember(4, 27, 2.6)}${ember(8, 2, 2.2)}${sparkle(63, 53, 2.6)}${sparkle(24, 1, 2.2)}`;
     case "ecstatic":
       return `${sparkle(4, 6, 4)}${sparkle(59, 5, 4.2)}${sparkle(60, 33, 3)}${sparkle(3, 34, 2.8)}${sparkle(31, 3, 2.6)}
         <circle cx="16" cy="3.5" r="1.6" fill="#e8858a"/><circle cx="49" cy="2.5" r="1.4" fill="#93ad95"/><circle cx="62" cy="48" r="1.5" fill="#9a86b9"/>`;
@@ -164,20 +213,32 @@ function extras(mood: ArchieMood) {
 }
 
 function cheeks(mood: ArchieMood) {
-  if (mood === "ecstatic" || mood === "celebrate" || mood === "happy")
+  if (
+    mood === "fired" ||
+    mood === "ecstatic" ||
+    mood === "celebrate" ||
+    mood === "happy"
+  )
     return `<circle cx="21.5" cy="34" r="2.7" fill="${BLUSH}" opacity="0.8"/><circle cx="44.5" cy="34" r="2.7" fill="${BLUSH}" opacity="0.8"/>`;
   return "";
 }
 
-// A pale cover when it's dire (angry gets red cheeks instead)
+// A pale cover when it's dire (angry gets red cheeks instead), a warm glow when fired up
 function tint(mood: ArchieMood) {
+  if (mood === "fired")
+    return `<rect x="11" y="7" width="38" height="46" rx="6" fill="#f6c453" opacity="0.16"/>`;
   if (mood === "dire")
     return `<rect x="11" y="7" width="38" height="46" rx="6" fill="#fff" opacity="0.28"/>`;
   return "";
 }
 
 /** Archie as an SVG string (for react-native-svg's SvgXml) */
-export function archieSvg(mood: ArchieMood, blink = false) {
+export function archieSvg(
+  mood: ArchieMood,
+  blink = false,
+  pose: ArchiePose = "both",
+  frame: 0 | 1 = 0,
+) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -3 68 67">
   <ellipse cx="32" cy="59.5" rx="17" ry="2.8" fill="${INK}" opacity="0.14"/>
   <rect x="16" y="9" width="37" height="46" rx="6" fill="#fffaf0" stroke="${INK}" stroke-width="2.4"/>
@@ -186,7 +247,7 @@ export function archieSvg(mood: ArchieMood, blink = false) {
   ${tint(mood)}
   <path d="M17.5 8.5v43" stroke="${INK}" stroke-opacity="0.22" stroke-width="2"/>
   <path d="M38 5h7v13l-3.5-2.8L38 18z" fill="${GOLD}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-  ${arms(mood)}${cheeks(mood)}${eyes(mood, blink)}${mouth(mood)}${extras(mood)}
+  ${arms(mood, pose)}${cheeks(mood)}${eyes(mood, blink, frame)}${mouth(mood)}${extras(mood, frame)}
 </svg>`;
 }
 

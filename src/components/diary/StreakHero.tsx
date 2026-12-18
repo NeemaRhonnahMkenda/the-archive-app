@@ -1,9 +1,14 @@
 // src/components/diary/StreakHero.tsx
 // Your streak, this week, today's goal and the Log reading button: the top of the diary.
+// Archie sits by your streak with a face to match (flame eyes when you're on a roll,
+// worried or alarmed when it's at risk). Tap him and he dances.
 // Side by side on tablets, stacked on phones.
 
+import Archie from "@/components/archie/Archie";
 import { bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
+import type { ArchieMood } from "@/lib/archie";
 import { formatMinutes, todayMinutes, type ReadingStats } from "@/lib/diary";
+import { useEffect, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import GoalRing from "./GoalRing";
 import StreakFlame from "./StreakFlame";
@@ -35,6 +40,15 @@ function streakState(stats: ReadingStats) {
   };
 }
 
+// Archie's face for where your streak stands
+function archieMood(stats: ReadingStats, goalMet: boolean, hour: number): ArchieMood {
+  const { current_streak: streak, read_today: readToday, totals } = stats;
+  if (totals.sessions === 0 && totals.notes === 0) return "sleepy";
+  if (readToday) return streak >= 3 || goalMet ? "fired" : "happy";
+  if (streak > 0) return hour >= 21 ? "dire" : hour >= 17 ? "worried" : hour < 11 ? "sleepy" : "happy";
+  return "sad";
+}
+
 export default function StreakHero({
   stats,
   onLog,
@@ -51,6 +65,21 @@ export default function StreakHero({
   const atRisk = !stats.read_today && stats.current_streak > 0;
   const { pill, message } = streakState(stats);
   const dot = width < 360 ? 32 : 38;
+  const [hour, setHour] = useState(() => new Date().getHours());
+  const mood = archieMood(stats, goalMet, hour);
+  // Tap Archie for a little dance (only when there's something to celebrate)
+  const [dancing, setDancing] = useState(false);
+  const canDance = mood === "fired" || mood === "happy";
+
+  useEffect(() => {
+    const t = setInterval(() => setHour(new Date().getHours()), 5 * 60_000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (!dancing) return;
+    const t = setTimeout(() => setDancing(false), 3400);
+    return () => clearTimeout(t);
+  }, [dancing]);
 
   return (
     <View style={[styles.card, wide && styles.cardWide]}>
@@ -74,10 +103,12 @@ export default function StreakHero({
         </View>
 
         <View style={styles.streakRow}>
-          <StreakFlame
-            lit={stats.read_today}
-            size={64}
-            motion={atRisk ? "flicker" : stats.read_today ? "breathe" : "none"}
+          <Archie
+            mood={mood}
+            size={78}
+            dance={dancing}
+            onPress={canDance ? () => setDancing(true) : undefined}
+            accessibilityLabel={canDance ? "Archie. Tap to make him dance" : undefined}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View
@@ -86,6 +117,13 @@ export default function StreakHero({
               accessibilityRole="header"
               accessibilityLabel={`${stats.current_streak} day streak`}
             >
+              <View style={{ alignSelf: "center" }}>
+                <StreakFlame
+                  lit={stats.read_today}
+                  size={34}
+                  motion={atRisk ? "flicker" : stats.read_today ? "breathe" : "none"}
+                />
+              </View>
               <Text style={styles.count} maxFontSizeMultiplier={1.15}>
                 {stats.current_streak}
               </Text>

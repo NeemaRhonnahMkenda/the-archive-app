@@ -1,5 +1,6 @@
 // src/components/archie/Archie.tsx
 // Archie the mascot, alive. Every mood has its own face (lib/archie.ts) and its own way of moving:
+//   fired     : flame eyes that flicker and an energetic bounce
 //   ecstatic  : big squash-and-stretch jumps with a wiggle
 //   celebrate : happy hops
 //   happy     : a bouncy sway
@@ -8,6 +9,8 @@
 //   sad       : a slow droop
 //   dire      : constant trembling with a panicky jolt
 //   angry     : puffs up, then shakes with rage
+// dance: he dances to a beat (side steps, hops on each beat, arms swapping up and down),
+//        for celebrations like a streak going up.
 // He blinks now and then, reacts when his mood changes, and wiggles when tapped.
 // With "Reduce motion" on, he only changes his face.
 
@@ -28,9 +31,10 @@ import Animated, {
 } from "react-native-reanimated";
 import { SvgXml } from "react-native-svg";
 
-import { archieSvg, type ArchieMood } from "@/lib/archie";
+import { archieSvg, type ArchieMood, type ArchiePose } from "@/lib/archie";
 
 const BLINKS: ArchieMood[] = ["happy", "worried", "sad", "dire"];
+const BEAT = 340; // ms per dance step
 
 const ease = Easing.inOut(Easing.sin);
 const t = (to: number, duration: number, easing = ease) => withTiming(to, { duration, easing });
@@ -44,11 +48,14 @@ export default function Archie({
   size = 64,
   onPress,
   still = false,
+  dance = false,
   accessibilityLabel,
 }: {
   mood: ArchieMood;
   size?: number;
   onPress?: () => void;
+  /** Dance to a beat (celebrations) */
+  dance?: boolean;
   /** No idle movement (e.g. small Archies inside lists) */
   still?: boolean;
   accessibilityLabel?: string;
@@ -62,6 +69,8 @@ export default function Archie({
   const pop = useSharedValue(1); // reaction when the mood changes
   const tap = useSharedValue(0); // wiggle when tapped
   const [blink, setBlink] = useState(false);
+  const [frame, setFrame] = useState<0 | 1>(0); // flickers flames, swaps dance arms
+  const dancing = dance && !still && !reduce;
 
   // ---------------- Idle movement for each mood ----------------
   useEffect(() => {
@@ -75,7 +84,25 @@ export default function Archie({
     if (still || reduce) return;
     const h = size; // movements scale with his size
 
+    if (dancing) {
+      // Step side to side, leaning into each step, hopping on every beat
+      x.value = withRepeat(withSequence(t(-h * 0.08, BEAT), t(h * 0.08, BEAT)), -1);
+      rot.value = withRepeat(withSequence(t(-10, BEAT), t(10, BEAT)), -1);
+      y.value = withRepeat(
+        withSequence(t(-h * 0.1, BEAT * 0.42, Easing.out(Easing.quad)), t(0, BEAT * 0.58, Easing.in(Easing.quad))),
+        -1,
+      );
+      sy.value = withRepeat(withSequence(t(1.07, BEAT * 0.42), t(0.9, BEAT * 0.38), t(1, BEAT * 0.2)), -1);
+      sx.value = withRepeat(withSequence(t(0.95, BEAT * 0.42), t(1.08, BEAT * 0.38), t(1, BEAT * 0.2)), -1);
+      return () => stopAll(all);
+    }
+
     switch (mood) {
+      case "fired":
+        y.value = withRepeat(t(-h * 0.07, 360, Easing.out(Easing.quad)), -1, true);
+        rot.value = withRepeat(withSequence(t(-5, 720), t(5, 720)), -1, true);
+        sy.value = withRepeat(t(1.04, 360), -1, true);
+        break;
       case "ecstatic":
         // Crouch, leap with a stretch, land with a squash, repeat
         sy.value = withRepeat(
@@ -154,12 +181,24 @@ export default function Archie({
         break;
     }
     return () => stopAll(all);
-  }, [mood, size, still, reduce, y, x, rot, sx, sy]);
+  }, [mood, size, still, reduce, dancing, y, x, rot, sx, sy]);
+
+  // ---------------- Flickering flames / dance arms, on the beat ----------------
+  useEffect(() => {
+    if (reduce || (mood !== "fired" && !dancing)) {
+      setFrame(0);
+      return;
+    }
+    const timer = setInterval(() => setFrame((f) => (f ? 0 : 1)), dancing ? BEAT : 260);
+    return () => clearInterval(timer);
+  }, [mood, dancing, reduce]);
+  // Lean left = left arm up (matches the side step)
+  const pose: ArchiePose = dancing ? (frame ? "right" : "left") : "both";
 
   // ---------------- A reaction when his mood changes ----------------
   useEffect(() => {
     if (reduce) return;
-    const good = mood === "ecstatic" || mood === "celebrate" || mood === "happy";
+    const good = mood === "fired" || mood === "ecstatic" || mood === "celebrate" || mood === "happy";
     pop.value = good
       ? withSequence(t(0.8, 90), withSpring(1, { damping: 5, stiffness: 260 })) // springy bounce
       : mood === "angry" || mood === "dire"
@@ -207,7 +246,7 @@ export default function Archie({
   const label = accessibilityLabel ?? `Archie looks ${MOOD_WORDS[mood]}`;
   const art = (
     <Animated.View style={[{ width: size, height: size }, style]}>
-      <SvgXml xml={archieSvg(mood, blink)} width={size} height={size} />
+      <SvgXml xml={archieSvg(mood, blink, pose, frame)} width={size} height={size} />
     </Animated.View>
   );
 
@@ -232,6 +271,7 @@ export default function Archie({
 }
 
 const MOOD_WORDS: Record<ArchieMood, string> = {
+  fired: "fired up",
   ecstatic: "overjoyed",
   celebrate: "delighted",
   happy: "happy",

@@ -21,6 +21,7 @@ import {
 } from "react-native-safe-area-context";
 
 import Glow from "@/components/Glow";
+import Archie from "@/components/archie/Archie";
 import Toast, { type ToastState } from "@/components/book/Toast";
 import GoalPicker from "@/components/diary/GoalPicker";
 import JournalDayCard from "@/components/diary/JournalDayCard";
@@ -31,7 +32,6 @@ import ReadingHeatmap from "@/components/diary/ReadingHeatmap";
 import SessionCard from "@/components/diary/SessionCard";
 import StatTiles from "@/components/diary/StatTiles";
 import StreakCelebration from "@/components/diary/StreakCelebration";
-import StreakFlame from "@/components/diary/StreakFlame";
 import StreakHero from "@/components/diary/StreakHero";
 import ProfileMenu from "@/components/nav/ProfileMenu";
 import { bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
@@ -406,7 +406,7 @@ export default function DiaryPage() {
 
       {groups.length === 0 && !hasAnyActivity && (
         <View style={styles.empty}>
-          <StreakFlame lit={false} size={56} />
+          <Archie mood="sleepy" size={84} />
           <Text style={styles.emptyTitle}>Your diary is empty</Text>
           <Text style={styles.emptyText}>
             Log your first reading session, or write a note in a book&apos;s
