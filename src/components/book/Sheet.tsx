@@ -1,9 +1,11 @@
 // src/components/book/Sheet.tsx
 // A bottom sheet in the same style as the library's sort sheet.
+// It rises above the keyboard (on Android too), so fields in it stay visible while you type.
 
 import { colors, fonts, themedStyles } from "@/constants/archive";
 import type { ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Animated, { FadeIn, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -29,22 +31,24 @@ export default function Sheet({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <Animated.View entering={FadeIn.duration(180)} style={styles.backdrop}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-          accessibilityLabel="Close"
-        />
-        <Animated.View
-          entering={SlideInDown.duration(260)}
-          style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]}
-        >
-          <View style={styles.handle} />
-          <Text style={styles.title}>{title}</Text>
-          {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
-          <View style={{ marginTop: 14 }}>{children}</View>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <Animated.View entering={FadeIn.duration(180)} style={styles.backdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={onClose}
+            accessibilityLabel="Close"
+          />
+          <Animated.View
+            entering={SlideInDown.duration(260)}
+            style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]}
+          >
+            <View style={styles.handle} />
+            <Text style={styles.title}>{title}</Text>
+            {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+            <View style={{ marginTop: 14 }}>{children}</View>
+          </Animated.View>
         </Animated.View>
-      </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

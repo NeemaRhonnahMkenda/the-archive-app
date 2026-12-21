@@ -9,15 +9,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
   Pressable,
   RefreshControl,
-  ScrollView,
   Text,
   TextInput,
   useWindowDimensions,
-  View
+  View,
 } from "react-native";
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+} from "react-native-keyboard-controller";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -97,7 +99,7 @@ export default function WishlistPage() {
   const [moving, setMoving] = useState<WishlistItem | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
 
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const showToast = useCallback(
@@ -354,8 +356,9 @@ export default function WishlistPage() {
           <ProfileMenu />
         </View>
 
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-          <ScrollView
+        <View style={{ flex: 1 }}>
+          <KeyboardAwareScrollView
+            bottomOffset={28}
             ref={scrollRef}
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
@@ -684,8 +687,8 @@ export default function WishlistPage() {
                 )}
               </View>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardAwareScrollView>
+        </View>
       </SafeAreaView>
 
       <MoveToLibrarySheet

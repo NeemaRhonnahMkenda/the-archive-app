@@ -1,8 +1,7 @@
 // src/app/book/[id].tsx
 // One book: cover, status journey, reading dates, rating, then your reading journal and final review.
 // Mirrors the website's book page (src/app/library/[bookId]/page.tsx).
-import BookExtras from "@/components/book/BookExtras";
-import { celebrateFinished } from "@/lib/celebrate";
+
 import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import {
   Component,
@@ -15,17 +14,20 @@ import {
 } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   Text,
   View,
 } from "react-native";
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+} from "react-native-keyboard-controller";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
+import BookExtras from "@/components/book/BookExtras";
 import CopySheet from "@/components/book/CopySheet";
 import CoverPhotoSheet, {
   SmallCamera,
@@ -60,6 +62,7 @@ import {
   type Review,
 } from "@/lib/book";
 import { copySummary, formatMeta, type BookFormat } from "@/lib/bookFormat";
+import { celebrateFinished } from "@/lib/celebrate";
 import { showAlert } from "@/lib/dialog";
 import {
   coverSources,
@@ -158,7 +161,7 @@ export default function BookPage() {
   const [reviewDirty, setReviewDirty] = useState(false);
   const [composerFocus, setComposerFocus] = useState(0);
 
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   const tabsY = useRef(0);
 
   const showToast = useCallback(
@@ -330,11 +333,11 @@ export default function BookPage() {
       setBook((cur) =>
         cur
           ? {
-            ...cur,
-            status: previous.status,
-            started_on: previous.started_on,
-            finished_on: previous.finished_on,
-          }
+              ...cur,
+              status: previous.status,
+              started_on: previous.started_on,
+              finished_on: previous.finished_on,
+            }
           : cur,
       );
       showToast("error", "The status couldn't be changed. Try again.");
@@ -502,8 +505,9 @@ export default function BookPage() {
 
   return (
     <Shell onBack={goBack} toast={<Toast toast={toast} onClose={closeToast} />}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView
+      <View style={{ flex: 1 }}>
+        <KeyboardAwareScrollView
+          bottomOffset={28}
           ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -770,7 +774,7 @@ export default function BookPage() {
                   }
                 >
                   {savingStatus === "did_not_finish" ||
-                    (isDnf && savingStatus === "reading") ? (
+                  (isDnf && savingStatus === "reading") ? (
                     <ActivityIndicator size="small" color={tc(colors.navy)} />
                   ) : (
                     <View style={styles.clayDot} />
@@ -924,8 +928,8 @@ export default function BookPage() {
               />
             )}
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
+      </View>
 
       <CoverPhotoSheet
         open={coverSheet}

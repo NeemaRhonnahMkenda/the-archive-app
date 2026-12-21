@@ -8,37 +8,37 @@
 
 import { bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import {
-    CHALLENGE_PRESETS,
-    HEAVY_MINUTES,
-    KIND_HINT,
-    booksForMinutes,
-    describeEvery,
-    formatDuration,
-    minutesForBooks,
-    readingSpeed,
-    roundNice,
-    roundTo5,
-    saveGoalDraft,
-    yearTiming,
-    type ChallengeKind,
-    type GoalDraft,
-    type YearGoal,
-    type YearProgress,
+  CHALLENGE_PRESETS,
+  HEAVY_MINUTES,
+  KIND_HINT,
+  booksForMinutes,
+  describeEvery,
+  formatDuration,
+  minutesForBooks,
+  readingSpeed,
+  roundNice,
+  roundTo5,
+  saveGoalDraft,
+  yearTiming,
+  type ChallengeKind,
+  type GoalDraft,
+  type YearGoal,
+  type YearProgress,
 } from "@/lib/goals";
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-    ActivityIndicator,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    Switch,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Switch,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const STEPS = ["Books", "Daily time", "Extras", "Review"];
@@ -120,7 +120,7 @@ export default function GoalWizard({
   return (
     <Modal visible={open} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <SafeAreaView style={styles.screen} edges={["top", "bottom", "left", "right"]}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           {/* Header */}
           <View style={styles.header}>
             <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">

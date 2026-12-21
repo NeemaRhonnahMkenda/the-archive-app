@@ -10,14 +10,16 @@ import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
   type TextInputProps
 } from "react-native";
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+} from "react-native-keyboard-controller";
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -310,7 +312,7 @@ export default function Login() {
   const [notice, setNotice] = useState<Notice>(null);
   const [touched, setTouched] = useState(false); // field errors only after a first attempt
 
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const sheetY = useRef(0);
 
@@ -422,7 +424,7 @@ export default function Login() {
       <Glow />
       <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
         {/* "padding" on both platforms: Android apps are edge-to-edge now, so the screen no longer shrinks for the keyboard on its own */}
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <View style={{ flex: 1 }}>
           {/* Top bar */}
           <View style={styles.topBar}>
             <Pressable
@@ -443,7 +445,8 @@ export default function Login() {
             <View style={{ width: 40 }} />
           </View>
 
-          <ScrollView
+          <KeyboardAwareScrollView
+            bottomOffset={28}
             ref={scrollRef}
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
@@ -629,8 +632,8 @@ export default function Login() {
                 </View>
               </View>
             </Animated.View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardAwareScrollView>
+        </View>
       </SafeAreaView>
     </View>
   );

@@ -12,7 +12,6 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -21,6 +20,10 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+} from "react-native-keyboard-controller";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -126,7 +129,7 @@ export default function FamilyPage() {
     [],
   );
 
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   const inviteInput = useRef<React.ComponentRef<typeof TextInput>>(null);
   // Where the invite card sits in the scroll view (phones): column + side block + card
   const inviteY = useRef(0);
@@ -504,8 +507,9 @@ export default function FamilyPage() {
         <Glow />
         <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
           {topBar}
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-            <ScrollView
+          <View style={{ flex: 1 }}>
+            <KeyboardAwareScrollView
+              bottomOffset={28}
               contentContainerStyle={{ paddingBottom: 60 }}
               keyboardShouldPersistTaps="handled"
               refreshControl={refreshControl}
@@ -599,8 +603,8 @@ export default function FamilyPage() {
                   that family.
                 </Text>
               </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
+            </KeyboardAwareScrollView>
+          </View>
         </SafeAreaView>
         <Toast toast={toast} onClose={() => setToast(null)} />
       </View>
@@ -903,8 +907,9 @@ export default function FamilyPage() {
       <Glow />
       <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
         {topBar}
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-          <ScrollView
+        <View style={{ flex: 1 }}>
+          <KeyboardAwareScrollView
+            bottomOffset={28}
             ref={scrollRef}
             contentContainerStyle={{ paddingBottom: 80 }}
             keyboardShouldPersistTaps="handled"
@@ -993,8 +998,8 @@ export default function FamilyPage() {
                 </View>
               )}
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardAwareScrollView>
+        </View>
       </SafeAreaView>
 
       <BookPeekSheet

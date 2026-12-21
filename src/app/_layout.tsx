@@ -24,6 +24,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { AddBookProvider } from "@/components/add/AddBookSheet";
 import DialogHost from "@/components/dialog/DialogHost";
@@ -94,41 +95,43 @@ export default function RootLayout() {
 
   return (
     <View key={scheme} style={{ flex: 1, backgroundColor: bg(colors.cream) }}>
-      <AddBookProvider>
-        <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: bg(colors.cream) },
-            gestureEnabled: true,
-          }}
-        >
-          <Stack.Screen name="index" options={{ animation: "fade" }} />
-          {/* Sign-in slides up like a sheet, and you can swipe it back down */}
-          <Stack.Screen
-            name="login"
-            options={{ animation: "slide_from_bottom", animationDuration: 380 }}
-          />
-          <Stack.Screen
-            name="library"
-            options={{ animation: "fade", gestureEnabled: false }}
-          />
-          <Stack.Screen name="reading" options={{ animation: "fade" }} />
-          <Stack.Screen name="wishlist" options={{ animation: "fade" }} />
-          <Stack.Screen name="diary" options={{ animation: "fade" }} />
-          <Stack.Screen name="family" options={{ animation: "fade" }} />
-          <Stack.Screen name="profile" options={{ animation: "fade" }} />
-          <Stack.Screen
-            name="book/[id]"
-            options={{ animation: "slide_from_right" }}
-          />
-        </Stack>
-        <DialogHost />
-        <ReminderHost userId={session?.user.id ?? null} />
-        <WidgetHost userId={session?.user.id ?? null} />
-        <CelebrationHost />
-        <FamilyHost userId={session?.user.id ?? null} />
-      </AddBookProvider>
+      <KeyboardProvider>
+        <AddBookProvider>
+          <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: bg(colors.cream) },
+              gestureEnabled: true,
+            }}
+          >
+            <Stack.Screen name="index" options={{ animation: "fade" }} />
+            {/* Sign-in slides up like a sheet, and you can swipe it back down */}
+            <Stack.Screen
+              name="login"
+              options={{ animation: "slide_from_bottom", animationDuration: 380 }}
+            />
+            <Stack.Screen
+              name="library"
+              options={{ animation: "fade", gestureEnabled: false }}
+            />
+            <Stack.Screen name="reading" options={{ animation: "fade" }} />
+            <Stack.Screen name="wishlist" options={{ animation: "fade" }} />
+            <Stack.Screen name="diary" options={{ animation: "fade" }} />
+            <Stack.Screen name="family" options={{ animation: "fade" }} />
+            <Stack.Screen name="profile" options={{ animation: "fade" }} />
+            <Stack.Screen
+              name="book/[id]"
+              options={{ animation: "slide_from_right" }}
+            />
+          </Stack>
+          <DialogHost />
+          <ReminderHost userId={session?.user.id ?? null} />
+          <WidgetHost userId={session?.user.id ?? null} />
+          <CelebrationHost />
+          <FamilyHost userId={session?.user.id ?? null} />
+        </AddBookProvider>
+      </KeyboardProvider>
     </View>
   );
 }

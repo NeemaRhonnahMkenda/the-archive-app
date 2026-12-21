@@ -3,7 +3,6 @@
 // Mirrors the website's profile page, plus: camera or library with a square crop,
 // a shelf summary, undo for username edits, and "Sign out everywhere".
 
-import WidgetsCard from "@/components/profile/WidgetsCard";
 import { goToMainPage } from "@/lib/nav";
 import type { User } from "@supabase/supabase-js";
 import { LinearGradient } from "expo-linear-gradient";
@@ -11,15 +10,14 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Pressable,
   RefreshControl,
-  ScrollView,
   Text,
   TextInput,
   useWindowDimensions,
-  View,
+  View
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -31,6 +29,7 @@ import AvatarSheet from "@/components/profile/AvatarSheet";
 import PasswordField from "@/components/profile/PasswordField";
 import RemindersCard from "@/components/profile/RemindersCard";
 import UserAvatar from "@/components/profile/UserAvatar";
+import WidgetsCard from "@/components/profile/WidgetsCard";
 import { bd, bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import { showAlert } from "@/lib/dialog";
 import {
@@ -722,8 +721,9 @@ export default function ProfilePage() {
       <Glow />
       <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
         {topBar}
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-          <ScrollView
+        <View style={{ flex: 1 }}>
+          <KeyboardAwareScrollView
+            bottomOffset={28}
             contentContainerStyle={{ paddingBottom: 60 }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -784,14 +784,14 @@ export default function ProfilePage() {
                   {publicProfile}
                   {password}
                   <AppearanceCard />
-                  <RemindersCard userId={user?.id ?? null} />
-                  <WidgetsCard userId={user?.id ?? null} />
+                    <RemindersCard userId={user?.id ?? null} />
+                    <WidgetsCard userId={user?.id ?? null} />
                   {session}
                 </View>
               )}
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardAwareScrollView>
+        </View>
       </SafeAreaView>
 
       <AvatarSheet

@@ -22,11 +22,16 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+} from "react-native-keyboard-controller";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import Glow from "@/components/Glow";
+import GoalSummaryCard from "@/components/goals/GoalSummaryCard";
 import ProfileMenu from "@/components/nav/ProfileMenu";
 import FinishedByYear, {
   type YearFilter,
@@ -272,7 +277,7 @@ export default function ReadingPage() {
     {},
   );
 
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   const bodyY = useRef(0);
   const anchors = useRef<Partial<Record<Anchor, number>>>({});
   const toolbarH = useRef(64);
@@ -513,7 +518,8 @@ export default function ReadingPage() {
           <ProfileMenu />
         </View>
 
-        <ScrollView
+        <KeyboardAwareScrollView
+          bottomOffset={28}
           ref={scrollRef}
           contentContainerStyle={styles.scroll}
           stickyHeaderIndices={hasBooks ? [1] : undefined}
@@ -590,6 +596,11 @@ export default function ReadingPage() {
                 <StatStrip stats={stats} year={currentYear} />
               </View>
             )}
+
+            {/* Reading goal for this year (opens the Goals page) */}
+            <View style={{ marginTop: 14 }}>
+              <GoalSummaryCard userId={userId} />
+            </View>
           </View>
 
           {/* ================= Toolbar (sticks to the top) ================= */}
@@ -927,7 +938,7 @@ export default function ReadingPage() {
               </>
             )}
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </SafeAreaView>
 
       {userId && (
