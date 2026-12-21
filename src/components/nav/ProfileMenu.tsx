@@ -1,8 +1,8 @@
 // src/components/nav/ProfileMenu.tsx
-// The right side of the top bar: a bell (with your unread count) that opens Notifications,
-// and your round profile button. The profile button opens a menu that slides in from the right:
-// who you're signed in as, a Settings gear, quick links to Notifications and Settings,
-// every page in The Archive, and Sign out pinned to the bottom.
+// The round profile button in the top bar. A gold badge on it shows how many notifications
+// you haven't read yet. Tapping it opens a menu that slides in from the right: who you're
+// signed in as, a bell (with the same count) that opens Notifications, every page in
+// The Archive, and Sign out pinned to the bottom. Settings live on the Profile page.
 //
 // Pages match the website's navbar. Set `ready: true` on a page once its screen exists in src/app.
 
@@ -183,11 +183,6 @@ export default function ProfileMenu() {
     setTimeout(() => router.push("/notifications" as Href), fromMenu ? 180 : 0);
   }
 
-  // Settings live on the Profile page (appearance, reminders, widgets, account)
-  function openSettings() {
-    go(PAGES[PAGES.length - 1]);
-  }
-
   // Close the menu first: phones can't slide one sheet up while another is sliding away
   function startAdding() {
     setOpen(false);
@@ -224,56 +219,33 @@ export default function ProfileMenu() {
 
   return (
     <>
-      <View style={styles.cluster}>
-        {/* Notifications */}
-        <Pressable
-          onPress={() => openNotifications()}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={
-            unread ? `Notifications, ${unread} unread` : "Notifications"
-          }
-          accessibilityState={{ selected: onNotificationsPage }}
-          style={({ pressed }) => [
-            styles.bellBtn,
-            onNotificationsPage && styles.bellBtnHere,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <FamIcon
-            name="bell"
-            size={21}
-            color={onNotificationsPage ? colors.sageDark : colors.navy}
-            strokeWidth={1.7}
-          />
-          {unread > 0 && (
-            <View style={styles.badge} accessibilityElementsHidden>
-              <Text style={styles.badgeText} maxFontSizeMultiplier={1}>
-                {badge}
-              </Text>
-            </View>
-          )}
-        </Pressable>
-
-        <Pressable
-          onPress={() => setOpen(true)}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={`Open menu, signed in as ${display}`}
-          accessibilityHint="Move between pages or sign out"
-          style={({ pressed }) => [
-            styles.avatarBtn,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <UserAvatar
-            url={avatarUrl}
-            label={avatarLabel}
-            size={38}
-            background={colors.sage}
-          />
-        </Pressable>
-      </View>
+      {/* Your picture, with a badge when there are unread notifications */}
+      <Pressable
+        onPress={() => setOpen(true)}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={`Open menu, signed in as ${display}${unread ? `. ${unread} unread ${unread === 1 ? "notification" : "notifications"}` : ""}`}
+        accessibilityHint="Move between pages, see notifications or sign out"
+        style={({ pressed }) => [
+          styles.avatarBtn,
+          unread > 0 && styles.avatarBtnAlert,
+          pressed && { opacity: 0.7 },
+        ]}
+      >
+        <UserAvatar
+          url={avatarUrl}
+          label={avatarLabel}
+          size={38}
+          background={colors.sage}
+        />
+        {unread > 0 && (
+          <View style={styles.badge} accessibilityElementsHidden>
+            <Text style={styles.badgeText} maxFontSizeMultiplier={1}>
+              {badge}
+            </Text>
+          </View>
+        )}
+      </Pressable>
 
       <Modal
         visible={open}
@@ -324,16 +296,39 @@ export default function ProfileMenu() {
                 )}
               </View>
               <Pressable
-                onPress={openSettings}
+                onPress={() => openNotifications(true)}
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.close,
+                  styles.bell,
+                  (onNotificationsPage || unread > 0) && styles.bellOn,
                   pressed && { opacity: 0.6 },
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel="Settings"
+                accessibilityLabel={
+                  unread ? `Notifications, ${unread} unread` : "Notifications"
+                }
               >
-                <FamIcon name="gear" size={19} color={colors.navy} />
+                <FamIcon
+                  name="bell"
+                  size={19}
+                  color={
+                    unread > 0 || onNotificationsPage
+                      ? colors.sageDark
+                      : colors.navy
+                  }
+                  strokeWidth={1.7}
+                />
+                {unread > 0 && (
+                  <View
+                    style={[styles.badge, { top: -5, right: -7 }]}
+                    accessibilityElementsHidden
+                  >
+                    <Text style={styles.badgeText} maxFontSizeMultiplier={1}>
+                      {badge}
+                    </Text>
+                  </View>
+                )}
               </Pressable>
               <Pressable
                 onPress={() => setOpen(false)}
@@ -366,65 +361,6 @@ export default function ProfileMenu() {
               </View>
               <Text style={[styles.chev, { color: tc(colors.cream) }]}>+</Text>
             </Pressable>
-
-            {/* Notifications and Settings, side by side */}
-            <View style={styles.tiles}>
-              <Pressable
-                onPress={() => openNotifications(true)}
-                style={({ pressed }) => [
-                  styles.tile,
-                  onNotificationsPage && styles.tileHere,
-                  pressed && { opacity: 0.75 },
-                ]}
-                accessibilityRole="link"
-                accessibilityLabel={
-                  unread ? `Notifications, ${unread} unread` : "Notifications"
-                }
-              >
-                <View style={styles.tileIcon}>
-                  <FamIcon
-                    name="bell"
-                    size={19}
-                    color={colors.sageDark}
-                    strokeWidth={1.7}
-                  />
-                  {unread > 0 && (
-                    <View
-                      style={[styles.badge, { top: -4, right: -6 }]}
-                      accessibilityElementsHidden
-                    >
-                      <Text style={styles.badgeText} maxFontSizeMultiplier={1}>
-                        {badge}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={styles.tileLabel}>Notifications</Text>
-                <Text style={styles.tileHint}>
-                  {unread ? `${unread} new` : "All caught up"}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={openSettings}
-                style={({ pressed }) => [
-                  styles.tile,
-                  pressed && { opacity: 0.75 },
-                ]}
-                accessibilityRole="link"
-                accessibilityLabel="Settings"
-              >
-                <View style={styles.tileIcon}>
-                  <FamIcon
-                    name="gear"
-                    size={19}
-                    color={colors.sageDark}
-                    strokeWidth={1.7}
-                  />
-                </View>
-                <Text style={styles.tileLabel}>Settings</Text>
-                <Text style={styles.tileHint}>Theme, reminders, widgets</Text>
-              </Pressable>
-            </View>
 
             <Text style={styles.section}>Go to</Text>
 
@@ -530,24 +466,14 @@ export default function ProfileMenu() {
 }
 
 const styles = themedStyles(() => ({
-  cluster: { flexDirection: "row", alignItems: "center", gap: 10 },
-  bellBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(15,23,42,0.05)",
-  },
-  bellBtnHere: { backgroundColor: colors.sageSoft },
   badge: {
     position: "absolute",
-    top: 2,
-    right: 0,
-    minWidth: 18,
-    height: 18,
+    top: -4,
+    right: -5,
+    minWidth: 19,
+    height: 19,
     paddingHorizontal: 4,
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: colors.gold,
     borderWidth: 2,
     borderColor: colors.cream,
@@ -555,40 +481,15 @@ const styles = themedStyles(() => ({
     justifyContent: "center",
   },
   badgeText: { fontSize: 10, fontWeight: "800", color: "#fff" },
-  tiles: { flexDirection: "row", gap: 10, marginTop: 10 },
-  tile: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 18,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: "rgba(15,23,42,0.07)",
-  },
-  tileHere: {
-    backgroundColor: colors.sageSoft,
-    borderColor: "rgba(122,148,124,0.35)",
-  },
-  tileIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(122,148,124,0.14)",
-  },
-  tileLabel: {
-    marginTop: 8,
-    fontSize: 14.5,
-    fontWeight: "700",
-    color: colors.navy,
-  },
-  tileHint: { marginTop: 1, fontSize: 11.5, color: colors.slate400 },
+  bell: { width: 38, height: 38, borderRadius: 19 },
+  bellOn: { backgroundColor: colors.sageSoft },
   avatarBtn: {
     borderRadius: 21,
     padding: 2,
     borderWidth: 1.5,
     borderColor: "rgba(122,148,124,0.45)",
   },
+  avatarBtnAlert: { borderColor: colors.gold, borderWidth: 2 },
 
   backdrop: {
     flex: 1,
