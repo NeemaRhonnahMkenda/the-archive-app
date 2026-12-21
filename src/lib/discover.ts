@@ -93,9 +93,9 @@ export async function loadReadingPulse(userId: string): Promise<ReadingPulse> {
 // ============================================================
 
 export interface Greeting {
-  mood: ArchieMood; // his face for the headline (and the first line)
+  mood: ArchieMood; // his face for the headline
   headline: string;
-  lines: ArchieLine[];
+  lines: ArchieLine[]; // each fact with its own face, shown one at a time after the headline
 }
 
 const TIPS: ArchieLine[] = [
@@ -184,11 +184,11 @@ export function buildGreeting(
   }
   lines.push(...TIPS);
 
-  const greet = (mood: ArchieMood, headline: string): Greeting => {
-    // The first line is said with the headline's face
-    if (lines[0]) lines[0] = { ...lines[0], mood };
-    return { mood, headline, lines };
-  };
+  const greet = (mood: ArchieMood, headline: string): Greeting => ({
+    mood,
+    headline,
+    lines,
+  });
 
   if (!stats || stats.total === 0) return greet("happy", `${hello}${name}!`);
 

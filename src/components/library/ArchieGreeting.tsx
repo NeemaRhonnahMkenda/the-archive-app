@@ -64,19 +64,24 @@ export default function ArchieGreeting({
     [stats, pulse, firstName, clock],
   );
 
-  // Archie's face follows the line he's saying
-  const current = greeting.lines[line % greeting.lines.length];
-  const text = current.text;
-  const mood = current.mood;
+  // One message at a time: the headline first, then each fact. Archie's face matches
+  // whichever message he's saying, so good news and bad news never share a bubble.
+  const messages = useMemo(
+    () => [{ text: greeting.headline, mood: greeting.mood }, ...greeting.lines],
+    [greeting],
+  );
+  const index = line % messages.length;
+  const current = messages[index];
   const next = () => setLine((n) => n + 1);
+
+  // Start from the headline again when it changes (e.g. you just read and saved your streak)
+  useEffect(() => {
+    setLine(0);
+  }, [greeting.headline]);
 
   return (
     <Animated.View entering={FadeInDown.duration(450)} style={styles.row}>
-      <Archie
-        mood={mood}
-        size={74}
-        onPress={next}
-      />
+      <Archie mood={current.mood} size={74} onPress={next} />
       <Pressable
         onPress={next}
         style={({ pressed }) => [
@@ -84,32 +89,26 @@ export default function ArchieGreeting({
           pressed && { transform: [{ scale: 0.985 }] },
         ]}
         accessibilityRole="button"
-        accessibilityHint="Tap for another fact"
+        accessibilityLabel={current.text}
+        accessibilityHint="Tap for Archie's next message"
       >
         {/* The bubble's tail, pointing at Archie */}
         <View style={styles.tail} />
-        <Text style={styles.headline} maxFontSizeMultiplier={1.3}>
-          {greeting.headline}
-        </Text>
         <Animated.Text
-          key={text}
+          key={`${index}-${current.text}`}
           entering={FadeIn.duration(260)}
-          style={styles.line}
+          style={[styles.message, index === 0 && styles.messageFirst]}
           maxFontSizeMultiplier={1.3}
         >
-          {text}
+          {current.text}
         </Animated.Text>
         <View style={styles.dots}>
-          {greeting.lines.map((_, i) => (
-            <View
-              key={i}
-              style={[
-                styles.dot,
-                line % greeting.lines.length === i && styles.dotOn,
-              ]}
-            />
+          {messages.map((_, i) => (
+            <View key={i} style={[styles.dot, index === i && styles.dotOn]} />
           ))}
-          <Text style={styles.tapHint}>Tap for more</Text>
+          <Text style={styles.tapHint}>
+            {index === messages.length - 1 ? "Tap to start again" : "Tap for more"}
+          </Text>
         </View>
       </Pressable>
     </Animated.View>
@@ -150,21 +149,18 @@ const styles = themedStyles(() => ({
     borderColor: "rgba(15,23,42,0.08)",
     transform: [{ rotate: "45deg" }],
   },
-  headline: {
+  // Same size for every message, with room for three lines so the bubble doesn't jump
+  message: {
     fontFamily: fonts.serif,
-    fontSize: 16.5,
+    fontSize: 16,
     lineHeight: 22,
     color: colors.navy,
+    minHeight: 44,
   },
-  line: {
-    marginTop: 4,
-    fontSize: 13.5,
-    lineHeight: 19,
-    color: colors.slate600,
-    minHeight: 38,
-  },
+  messageFirst: { fontSize: 17 },
   dots: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 4,
     marginTop: 8,

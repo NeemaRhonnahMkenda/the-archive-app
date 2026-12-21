@@ -737,7 +737,6 @@ export function familyGreeting(
     mood = hour < 11 ? "sleepy" : "happy";
     headline = hour < 12 ? `Morning, ${short}!` : `Hello, ${short}!`;
   }
-  lines[0] = { ...lines[0], mood }; // the first line is said with the headline's face
   return { mood, headline, lines };
 }
 

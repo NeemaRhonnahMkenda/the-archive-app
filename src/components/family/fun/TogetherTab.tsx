@@ -124,6 +124,11 @@ export default function TogetherTab({
     () => (ov ? familyGreeting(family.name, ov, metaFor, userId) : null),
     [ov, family.name, metaFor, userId],
   );
+  // Start from the headline again when it changes
+  const headline = greeting?.headline;
+  useEffect(() => {
+    setLine(0);
+  }, [headline]);
 
   async function sendCheer(to: string, kind: "clap" | "keep_going") {
     setCheering(to);
@@ -164,22 +169,37 @@ export default function TogetherTab({
   const notYet = others.filter((m) => !streakOf(m, ov.today).readToday);
   const sent = new Set(ov.cheers_sent_today);
   const freshCheers = ov.cheers_in.filter((c) => !c.seen);
-  // Archie's face follows the line he's saying
-  const current = greeting.lines[line % greeting.lines.length];
-  const text = current.text;
+  // One message at a time: the headline first, then each fact, each with its own face
+  const messages = [{ text: greeting.headline, mood: greeting.mood }, ...greeting.lines];
+  const index = line % messages.length;
+  const current = messages[index];
 
   return (
     <View>
       {/* Archie's family greeting */}
       <Animated.View entering={FadeInDown.duration(400)} style={styles.greetRow}>
         <Archie mood={current.mood} size={74} onPress={() => setLine((n) => n + 1)} />
-        <Pressable onPress={() => setLine((n) => n + 1)} style={styles.bubble} accessibilityHint="Tap for another fact">
+        <Pressable
+          onPress={() => setLine((n) => n + 1)}
+          style={styles.bubble}
+          accessibilityRole="button"
+          accessibilityLabel={current.text}
+          accessibilityHint="Tap for Archie's next message"
+        >
           <View style={styles.tail} />
-          <Text style={styles.headline}>{greeting.headline}</Text>
-          <Animated.Text key={text} entering={FadeIn.duration(240)} style={styles.line}>
-            {text}
+          <Animated.Text
+            key={`${index}-${current.text}`}
+            entering={FadeIn.duration(240)}
+            style={[styles.message, index === 0 && styles.messageFirst]}
+          >
+            {current.text}
           </Animated.Text>
-          <Text style={styles.tap}>Tap for more</Text>
+          <View style={styles.dots}>
+            {messages.map((_, i) => (
+              <View key={i} style={[styles.dot, index === i && styles.dotOn]} />
+            ))}
+            <Text style={styles.tap}>{index === messages.length - 1 ? "Tap to start again" : "Tap for more"}</Text>
+          </View>
         </Pressable>
       </Animated.View>
 
@@ -305,9 +325,12 @@ const styles = themedStyles(() => ({
     borderColor: "rgba(15,23,42,0.08)",
     transform: [{ rotate: "45deg" }],
   },
-  headline: { fontFamily: fonts.serif, fontSize: 16.5, lineHeight: 22, color: colors.navy },
-  line: { marginTop: 4, fontSize: 13.5, lineHeight: 19, color: colors.slate600, minHeight: 38 },
-  tap: { marginTop: 4, alignSelf: "flex-end", fontSize: 11, fontWeight: "600", color: colors.sage },
+  message: { fontFamily: fonts.serif, fontSize: 16, lineHeight: 22, color: colors.navy, minHeight: 44 },
+  messageFirst: { fontSize: 17 },
+  dots: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4, marginTop: 8 },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: "rgba(15,23,42,0.12)" },
+  dotOn: { width: 14, backgroundColor: colors.gold },
+  tap: { marginLeft: "auto", fontSize: 11, fontWeight: "600", color: colors.sage },
   cheerRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
   cheerText: { flex: 1, fontSize: 14, lineHeight: 19, color: colors.navy },
   checkRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 36 },
