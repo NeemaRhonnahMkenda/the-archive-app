@@ -30,6 +30,7 @@ import Badges from "./Badges";
 import ChallengeCard from "./ChallengeCard";
 import ClubCard from "./ClubCard";
 import Feed from "./Feed";
+import { FocusSection } from "./focus";
 import { FamIcon } from "./icons";
 import Leaderboard from "./Leaderboard";
 import ReadAlongCard from "./ReadAlongCard";
@@ -134,7 +135,10 @@ export default function TogetherTab({
     setCheering(to);
     try {
       await cheer(to, kind);
-      showToast("success", `Cheer sent to ${metaFor(to).name.replace(/^@/, "")}!`);
+      showToast(
+        "success",
+        `Cheer sent to ${metaFor(to).name.replace(/^@/, "")}!`,
+      );
     } catch (e) {
       showToast("error", (e as Error).message);
     } finally {
@@ -147,7 +151,9 @@ export default function TogetherTab({
       <FunCard>
         <View style={{ alignItems: "center", gap: 8 }}>
           <Archie mood="dire" size={70} />
-          <Text style={styles.errTitle}>Archie can&apos;t reach the family</Text>
+          <Text style={styles.errTitle}>
+            Archie can&apos;t reach the family
+          </Text>
           <Text style={styles.errText}>{error}</Text>
           <FunButton label="Try again" onPress={load} small />
         </View>
@@ -170,15 +176,25 @@ export default function TogetherTab({
   const sent = new Set(ov.cheers_sent_today);
   const freshCheers = ov.cheers_in.filter((c) => !c.seen);
   // One message at a time: the headline first, then each fact, each with its own face
-  const messages = [{ text: greeting.headline, mood: greeting.mood }, ...greeting.lines];
+  const messages = [
+    { text: greeting.headline, mood: greeting.mood },
+    ...greeting.lines,
+  ];
   const index = line % messages.length;
   const current = messages[index];
 
   return (
     <View>
       {/* Archie's family greeting */}
-      <Animated.View entering={FadeInDown.duration(400)} style={styles.greetRow}>
-        <Archie mood={current.mood} size={74} onPress={() => setLine((n) => n + 1)} />
+      <Animated.View
+        entering={FadeInDown.duration(400)}
+        style={styles.greetRow}
+      >
+        <Archie
+          mood={current.mood}
+          size={74}
+          onPress={() => setLine((n) => n + 1)}
+        />
         <Pressable
           onPress={() => setLine((n) => n + 1)}
           style={styles.bubble}
@@ -198,97 +214,181 @@ export default function TogetherTab({
             {messages.map((_, i) => (
               <View key={i} style={[styles.dot, index === i && styles.dotOn]} />
             ))}
-            <Text style={styles.tap}>{index === messages.length - 1 ? "Tap to start again" : "Tap for more"}</Text>
+            <Text style={styles.tap}>
+              {index === messages.length - 1
+                ? "Tap to start again"
+                : "Tap for more"}
+            </Text>
           </View>
         </Pressable>
       </Animated.View>
 
-      {/* Cheers you got */}
-      {freshCheers.length > 0 && (
-        <FunCard tone="gold">
-          {freshCheers.slice(0, 3).map((c) => {
-            const meta = metaFor(c.from_user);
-            const canCheerBack = !sent.has(c.from_user);
-            return (
-              <View key={c.id} style={styles.cheerRow}>
-                <Avatar name={meta.name} color={tc(meta.color)} imageUrl={meta.avatarUrl} size="md" />
-                <Text style={styles.cheerText}>
-                  <Text style={{ fontWeight: "800" }}>{meta.name.replace(/^@/, "")}</Text>
-                  {c.kind === "clap" ? " cheered you on" : " says keep going!"}
-                </Text>
-                {canCheerBack && (
-                  <FunButton label="Cheer back" kind="gold" small busy={cheering === c.from_user} onPress={() => sendCheer(c.from_user, "clap")} />
-                )}
-              </View>
-            );
-          })}
-        </FunCard>
-      )}
-
-      {/* Evening check-in */}
-      {hour >= 17 && others.length > 0 && (
-        <FunCard tone={notYet.length ? "plain" : "sage"} delay={30}>
-          <CardHead
-            icon={notYet.length ? "sun" : "sparkles"}
-            title="Read today?"
-            sub={
-              notYet.length
-                ? `Archie says: ${notYet.length === 1 ? "one person hasn't" : `${notYet.length} people haven't`} read yet. A cheer might help!`
-                : "Everyone in the family has read today. Wonderful!"
-            }
-          />
-          <View style={{ marginTop: 10, gap: 8 }}>
-            {ov.members.map((m) => {
-              const meta = metaFor(m.user_id);
-              const s = streakOf(m, ov.today);
-              const mine = m.user_id === userId;
+      {/* Cheers you got, and the evening check-in (a cheer notification jumps here) */}
+      <FocusSection id="cheers">
+        {freshCheers.length > 0 && (
+          <FunCard tone="gold">
+            {freshCheers.slice(0, 3).map((c) => {
+              const meta = metaFor(c.from_user);
+              const canCheerBack = !sent.has(c.from_user);
               return (
-                <View key={m.user_id} style={styles.checkRow}>
-                  <Avatar name={meta.name} color={tc(meta.color)} imageUrl={meta.avatarUrl} size="sm" />
-                  <Text style={styles.checkName} numberOfLines={1}>
-                    {meta.label}
+                <View key={c.id} style={styles.cheerRow}>
+                  <Avatar
+                    name={meta.name}
+                    color={tc(meta.color)}
+                    imageUrl={meta.avatarUrl}
+                    size="md"
+                  />
+                  <Text style={styles.cheerText}>
+                    <Text style={{ fontWeight: "800" }}>
+                      {meta.name.replace(/^@/, "")}
+                    </Text>
+                    {c.kind === "clap"
+                      ? " cheered you on"
+                      : " says keep going!"}
                   </Text>
-                  {s.readToday ? (
-                    <View style={styles.doneRow}>
-                      <FamIcon name="check" size={14} color={colors.sageDark} strokeWidth={2.2} />
-                      <Text style={styles.done}>{s.minutesToday ? `${s.minutesToday} min` : "Read"}</Text>
-                    </View>
-                  ) : mine ? (
-                    <Text style={styles.notYet}>Not yet: your turn!</Text>
-                  ) : sent.has(m.user_id) ? (
-                    <Text style={styles.notYet}>Cheered</Text>
-                  ) : (
-                    <FunButton label="Cheer" kind="outline" small busy={cheering === m.user_id} onPress={() => sendCheer(m.user_id, "keep_going")} />
+                  {canCheerBack && (
+                    <FunButton
+                      label="Cheer back"
+                      kind="gold"
+                      small
+                      busy={cheering === c.from_user}
+                      onPress={() => sendCheer(c.from_user, "clap")}
+                    />
                   )}
                 </View>
               );
             })}
-          </View>
-        </FunCard>
-      )}
+          </FunCard>
+        )}
 
-      <ReadingNow ov={ov} userId={userId} metaFor={metaFor} showToast={showToast} />
-      <Feed items={feed} userId={userId} metaFor={metaFor} today={ov.today} onChange={setFeed} />
-      <ChallengeCard ov={ov} userId={userId} metaFor={metaFor} showToast={showToast} />
-      <ClubCard ov={ov} userId={userId} metaFor={metaFor} books={books} showToast={showToast} />
-      <ReadAlongCard ov={ov} userId={userId} metaFor={metaFor} showToast={showToast} />
+        {/* Evening check-in */}
+        {hour >= 17 && others.length > 0 && (
+          <FunCard tone={notYet.length ? "plain" : "sage"} delay={30}>
+            <CardHead
+              icon={notYet.length ? "sun" : "sparkles"}
+              title="Read today?"
+              sub={
+                notYet.length
+                  ? `Archie says: ${notYet.length === 1 ? "one person hasn't" : `${notYet.length} people haven't`} read yet. A cheer might help!`
+                  : "Everyone in the family has read today. Wonderful!"
+              }
+            />
+            <View style={{ marginTop: 10, gap: 8 }}>
+              {ov.members.map((m) => {
+                const meta = metaFor(m.user_id);
+                const s = streakOf(m, ov.today);
+                const mine = m.user_id === userId;
+                return (
+                  <View key={m.user_id} style={styles.checkRow}>
+                    <Avatar
+                      name={meta.name}
+                      color={tc(meta.color)}
+                      imageUrl={meta.avatarUrl}
+                      size="sm"
+                    />
+                    <Text style={styles.checkName} numberOfLines={1}>
+                      {meta.label}
+                    </Text>
+                    {s.readToday ? (
+                      <View style={styles.doneRow}>
+                        <FamIcon
+                          name="check"
+                          size={14}
+                          color={colors.sageDark}
+                          strokeWidth={2.2}
+                        />
+                        <Text style={styles.done}>
+                          {s.minutesToday ? `${s.minutesToday} min` : "Read"}
+                        </Text>
+                      </View>
+                    ) : mine ? (
+                      <Text style={styles.notYet}>Not yet: your turn!</Text>
+                    ) : sent.has(m.user_id) ? (
+                      <Text style={styles.notYet}>Cheered</Text>
+                    ) : (
+                      <FunButton
+                        label="Cheer"
+                        kind="outline"
+                        small
+                        busy={cheering === m.user_id}
+                        onPress={() => sendCheer(m.user_id, "keep_going")}
+                      />
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          </FunCard>
+        )}
+      </FocusSection>
+
+      <ReadingNow
+        ov={ov}
+        userId={userId}
+        metaFor={metaFor}
+        showToast={showToast}
+      />
+      <Feed
+        items={feed}
+        userId={userId}
+        metaFor={metaFor}
+        today={ov.today}
+        onChange={setFeed}
+      />
+      <ChallengeCard
+        ov={ov}
+        userId={userId}
+        metaFor={metaFor}
+        showToast={showToast}
+      />
+      <FocusSection id="club">
+        <ClubCard
+          ov={ov}
+          userId={userId}
+          metaFor={metaFor}
+          books={books}
+          showToast={showToast}
+        />
+      </FocusSection>
+      <FocusSection id="readalong">
+        <ReadAlongCard
+          ov={ov}
+          userId={userId}
+          metaFor={metaFor}
+          showToast={showToast}
+        />
+      </FocusSection>
       <Leaderboard ov={ov} metaFor={metaFor} />
-      <Badges ov={ov} />
+      <FocusSection id="badges">
+        <Badges ov={ov} />
+      </FocusSection>
 
       {/* Monthly wrap */}
       <FunCard delay={240}>
-        <Pressable onPress={() => setWrapOpen(true)} style={styles.wrapRow} accessibilityRole="button">
+        <Pressable
+          onPress={() => setWrapOpen(true)}
+          style={styles.wrapRow}
+          accessibilityRole="button"
+        >
           <View style={styles.wrapIcon}>
             <FamIcon name="gift" size={24} color={colors.gold} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.wrapTitle}>Your family wrap</Text>
-            <Text style={styles.wrapSub}>Top reader, most-loved book and total hours, ready to share.</Text>
+            <Text style={styles.wrapSub}>
+              Top reader, most-loved book and total hours, ready to share.
+            </Text>
           </View>
           <Text style={styles.chev}>›</Text>
         </Pressable>
       </FunCard>
-      <WrapSheet open={wrapOpen} onClose={() => setWrapOpen(false)} familyName={family.name} metaFor={metaFor} showToast={showToast} />
+      <WrapSheet
+        open={wrapOpen}
+        onClose={() => setWrapOpen(false)}
+        familyName={family.name}
+        metaFor={metaFor}
+        showToast={showToast}
+      />
     </View>
   );
 }
@@ -296,8 +396,18 @@ export default function TogetherTab({
 const styles = themedStyles(() => ({
   skeleton: { borderRadius: 24, backgroundColor: "rgba(15,23,42,0.06)" },
   errTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.navy },
-  errText: { fontSize: 13.5, lineHeight: 19, color: colors.slate500, textAlign: "center" },
-  greetRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14 },
+  errText: {
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: colors.slate500,
+    textAlign: "center",
+  },
+  greetRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 14,
+  },
   bubble: {
     flex: 1,
     backgroundColor: colors.card,
@@ -325,22 +435,66 @@ const styles = themedStyles(() => ({
     borderColor: "rgba(15,23,42,0.08)",
     transform: [{ rotate: "45deg" }],
   },
-  message: { fontFamily: fonts.serif, fontSize: 16, lineHeight: 22, color: colors.navy, minHeight: 44 },
+  message: {
+    fontFamily: fonts.serif,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.navy,
+    minHeight: 44,
+  },
   messageFirst: { fontSize: 17 },
-  dots: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4, marginTop: 8 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: "rgba(15,23,42,0.12)" },
+  dots: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 8,
+  },
+  dot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: "rgba(15,23,42,0.12)",
+  },
   dotOn: { width: 14, backgroundColor: colors.gold },
-  tap: { marginLeft: "auto", fontSize: 11, fontWeight: "600", color: colors.sage },
-  cheerRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
+  tap: {
+    marginLeft: "auto",
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.sage,
+  },
+  cheerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 4,
+  },
   cheerText: { flex: 1, fontSize: 14, lineHeight: 19, color: colors.navy },
-  checkRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 36 },
+  checkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 36,
+  },
   checkName: { flex: 1, fontSize: 14, fontWeight: "600", color: colors.navy },
   doneRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   done: { fontSize: 13, fontWeight: "700", color: colors.sageDark },
   notYet: { fontSize: 13, color: colors.slate500 },
   wrapRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  wrapIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: "#f6efdc" },
+  wrapIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#f6efdc",
+  },
   wrapTitle: { fontFamily: fonts.serif, fontSize: 18, color: colors.navy },
-  wrapSub: { marginTop: 2, fontSize: 13, lineHeight: 18, color: colors.slate500 },
+  wrapSub: {
+    marginTop: 2,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.slate500,
+  },
   chev: { fontSize: 26, color: colors.slate400 },
 }));

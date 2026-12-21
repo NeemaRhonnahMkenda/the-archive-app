@@ -1,6 +1,7 @@
 // src/components/family/fun/ClubCard.tsx
 // Family book club: one book everyone reads. Shared progress bar (who's on which page/chapter),
 // spoiler-safe notes that unlock once you pass their page, and a group rating at the end.
+// Whoever started the club can change the book (if it was the wrong pick) or delete the club.
 
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -14,6 +15,8 @@ import { confirmDialog } from "@/lib/dialog";
 import type { FamilyBook, MemberMeta } from "@/lib/family";
 import {
   addClubNote,
+  changeClubBook,
+  deleteClub,
   finishClub,
   loadClubNotes,
   saveClubProgress,
@@ -24,7 +27,7 @@ import {
   type Overview,
 } from "@/lib/familyFun";
 import { FamIcon } from "./icons";
-import { CardHead, Chip, FunButton, FunCard, MiniCover } from "./ui";
+import { CardHead, Chip, FunButton, FunCard, MiniCover, OwnerActions } from "./ui";
 
 type Toast = (type: "success" | "error", message: string) => void;
 
@@ -44,6 +47,7 @@ export default function ClubCard({
   const active = ov.clubs.find((c) => c.status === "active") ?? null;
   const finished = ov.clubs.filter((c) => c.status === "finished").slice(0, 2);
   const [picker, setPicker] = useState(false);
+  const [changing, setChanging] = useState(false); // picker is swapping the book, not starting a club
   const [progress, setProgress] = useState(false);
   const [notes, setNotes] = useState(false);
 
@@ -60,6 +64,27 @@ export default function ClubCard({
     !!active &&
     !!total &&
     active.progress.filter((p) => p.joined).every((p) => p.page >= total);
+
+  async function remove(club: Club) {
+    const running = club.status === "active";
+    const ok = await confirmDialog({
+      title: running ? "Delete this book club?" : "Delete this past club?",
+      message: running
+        ? `"${club.title}" will be removed with everyone's pages and notes. Anyone who joined will be told. This can't be undone.`
+        : `"${club.title}" and its notes will be removed for everyone. This can't be undone.`,
+      confirmText: "Delete",
+      cancelText: "Keep it",
+      tone: "danger",
+      icon: "delete",
+    });
+    if (!ok) return;
+    try {
+      await deleteClub(club.id);
+      showToast("success", "Book club deleted.");
+    } catch (e) {
+      showToast("error", (e as Error).message);
+    }
+  }
 
   async function finish() {
     if (!active) return;
@@ -99,7 +124,10 @@ export default function ClubCard({
           <FunButton
             label="Start a book club"
             kind="navy"
-            onPress={() => setPicker(true)}
+            onPress={() => {
+              setChanging(false);
+              setPicker(true);
+            }}
           />
         </View>
       ) : (
@@ -224,6 +252,22 @@ export default function ClubCard({
               onPress={finish}
             />
           )}
+          {active.started_by === userId && (
+            <OwnerActions
+              center
+              actions={[
+                {
+                  label: "Change book",
+                  icon: "swap",
+                  onPress: () => {
+                    setChanging(true);
+                    setPicker(true);
+                  },
+                },
+                { label: "Delete club", icon: "trash", danger: true, onPress: () => remove(active) },
+              ]}
+            />
+          )}
         </Animated.View>
       )}
 
@@ -245,6 +289,17 @@ export default function ClubCard({
                   {c.title}
                   {avg ? `  ${stars(avg)}` : ""}
                 </Text>
+                {c.started_by === userId && (
+                  <Pressable
+                    onPress={() => remove(c)}
+                    hitSlop={10}
+                    style={({ pressed }) => [styles.pastDelete, pressed && { opacity: 0.6 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete past club ${c.title}`}
+                  >
+                    <FamIcon name="trash" size={15} color={colors.slate400} strokeWidth={1.7} />
+                  </Pressable>
+                )}
               </View>
             );
           })}
@@ -254,6 +309,7 @@ export default function ClubCard({
       <StartClubSheet
         open={picker}
         onClose={() => setPicker(false)}
+        changeFor={changing ? active : null}
         books={books}
         metaFor={metaFor}
         showToast={showToast}
@@ -291,12 +347,14 @@ export default function ClubCard({
 function StartClubSheet({
   open,
   onClose,
+  changeFor,
   books,
   metaFor,
   showToast,
 }: {
   open: boolean;
   onClose: () => void;
+  changeFor: Club | null; // set: swap this club's book instead of starting a new club
   books: FamilyBook[];
   metaFor: (id: string) => MemberMeta;
   showToast: Toast;
@@ -328,10 +386,29 @@ function StartClubSheet({
   }, [books, q]);
 
   async function pick(b: FamilyBook) {
+    if (changeFor) {
+      if (b.id === changeFor.book_id) return onClose();
+      // Pages, ratings and notes were about the old book, so they start again
+      const started = changeFor.progress.some((p) => p.page > 0 || p.rating != null) || changeFor.notes > 0;
+      if (started) {
+        const ok = await confirmDialog({
+          title: `Switch to "${b.title}"?`,
+          message: "Everyone's page, rating and notes for the current book will be cleared. Anyone who joined will be told.",
+          confirmText: "Switch book",
+          cancelText: "Keep current",
+        });
+        if (!ok) return;
+      }
+    }
     setBusy(b.id);
     try {
-      await startClub(b.id);
-      showToast("success", `Book club started: "${b.title}"`);
+      if (changeFor) {
+        await changeClubBook(changeFor.id, b.id);
+        showToast("success", `Club book changed to "${b.title}"`);
+      } else {
+        await startClub(b.id);
+        showToast("success", `Book club started: "${b.title}"`);
+      }
       onClose();
     } catch (e) {
       showToast("error", (e as Error).message);
@@ -344,8 +421,12 @@ function StartClubSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Pick the club book"
-      subtitle="Any book on a family shelf. Want-to-read books come first."
+      title={changeFor ? "Change the club book" : "Pick the club book"}
+      subtitle={
+        changeFor
+          ? `Now reading "${changeFor.title}". Pick the book you meant instead.`
+          : "Any book on a family shelf. Want-to-read books come first."
+      }
     >
       <TextInput
         value={q}
@@ -375,7 +456,9 @@ function StartClubSheet({
                 &apos;s shelf
               </Text>
             </View>
-            <Text style={styles.pickGo}>{busy === b.id ? "…" : "Pick"}</Text>
+            <Text style={styles.pickGo}>
+              {busy === b.id ? "…" : changeFor && b.id === changeFor.book_id ? "Current" : "Pick"}
+            </Text>
           </Pressable>
         ))}
         {!list.length && <Text style={styles.small}>No books match.</Text>}
@@ -745,6 +828,7 @@ const styles = themedStyles(() => ({
   },
   pastRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
   past: { flex: 1, fontSize: 13.5, color: colors.slate600 },
+  pastDelete: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   input: {
     height: 48,
     borderRadius: 14,

@@ -1,6 +1,8 @@
 // src/components/family/fun/ReadAlongCard.tsx
 // Read-along nights: plan a time, everyone says if they're in and gets a reminder 15 minutes before.
 // Afterwards it shows who read that evening and how many pages the family read together.
+// Whoever planned one can change it (day, time, length, name, note) or delete it.
+// People who said they're going get a notification when it's moved or cancelled.
 
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -15,10 +17,12 @@ import {
   deleteReadAlong,
   hoursLabel,
   rsvp,
+  updateReadAlong,
   type Overview,
   type ReadAlong,
 } from "@/lib/familyFun";
-import { CardHead, Chip, FunButton, FunCard } from "./ui";
+import { FamIcon } from "./icons";
+import { CardHead, Chip, FunButton, FunCard, OwnerActions } from "./ui";
 
 type Toast = (type: "success" | "error", message: string) => void;
 
@@ -36,7 +40,15 @@ export default function ReadAlongCard({
   metaFor: (id: string) => MemberMeta;
   showToast: Toast;
 }) {
+  // The sheet plans a new one (null editing) or changes one of yours
   const [plan, setPlan] = useState(false);
+  const [editing, setEditing] = useState<ReadAlong | null>(null);
+  const [sheetKey, setSheetKey] = useState(0);
+  const openPlan = (r: ReadAlong | null) => {
+    setEditing(r);
+    setSheetKey((k) => k + 1); // fresh form every time it opens
+    setPlan(true);
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const now = Date.now();
   const upcoming = ov.readalongs.filter((r) => new Date(r.starts_at).getTime() + r.minutes * 60_000 > now);
@@ -55,11 +67,25 @@ export default function ReadAlongCard({
   }
 
   async function remove(r: ReadAlong) {
-    if (!(await confirmDialog({ title: "Cancel this read-along?", confirmText: "Cancel it", cancelText: "Keep it", tone: "danger" }))) return;
+    const upcomingOne = new Date(r.starts_at).getTime() > Date.now();
+    const ok = await confirmDialog({
+      title: upcomingOne ? "Cancel this read-along?" : "Delete this read-along?",
+      message: upcomingOne
+        ? `"${r.title}" will be removed and everyone who said they're going will be told.`
+        : `"${r.title}" will be removed for everyone.`,
+      confirmText: upcomingOne ? "Cancel it" : "Delete",
+      cancelText: "Keep it",
+      tone: "danger",
+      icon: "delete",
+    });
+    if (!ok) return false;
     try {
       await deleteReadAlong(r.id);
+      showToast("success", upcomingOne ? "Read-along cancelled." : "Read-along deleted.");
+      return true;
     } catch (e) {
       showToast("error", (e as Error).message);
+      return false;
     }
   }
 
@@ -70,7 +96,7 @@ export default function ReadAlongCard({
         title="Read-along nights"
         sub="Same time, different books, reading together"
         light
-        right={<FunButton label="+ Plan" kind="gold" small onPress={() => setPlan(true)} />}
+        right={<FunButton label="+ Plan" kind="gold" small onPress={() => openPlan(null)} />}
       />
 
       {upcoming.length === 0 && past.length === 0 && (
@@ -103,9 +129,14 @@ export default function ReadAlongCard({
               <FunButton label={mine === false ? "✓ Can't make it" : "Can't make it"} kind={mine === false ? "gold" : "outline"} small style={{ flex: 1 }} onPress={() => answer(r, false)} />
             </View>
             {r.created_by === userId && (
-              <Pressable onPress={() => remove(r)} hitSlop={8} style={{ marginTop: 8, alignSelf: "center" }}>
-                <Text style={styles.cancel}>Cancel read-along</Text>
-              </Pressable>
+              <OwnerActions
+                light
+                center
+                actions={[
+                  ...(live ? [] : [{ label: "Edit", icon: "pencil" as const, onPress: () => openPlan(r) }]),
+                  { label: "Cancel it", icon: "trash", danger: true, onPress: () => remove(r) },
+                ]}
+              />
             )}
           </View>
         );
@@ -136,23 +167,59 @@ export default function ReadAlongCard({
             ) : (
               <Text style={styles.note}>Nobody logged reading that day. Next time!</Text>
             )}
+            {r.created_by === userId && (
+              <OwnerActions light actions={[{ label: "Delete", icon: "trash", danger: true, onPress: () => remove(r) }]} />
+            )}
           </View>
         );
       })}
 
-      <PlanSheet open={plan} onClose={() => setPlan(false)} showToast={showToast} />
+      <PlanSheet
+        key={sheetKey}
+        open={plan}
+        onClose={() => setPlan(false)}
+        editing={editing}
+        onDelete={async (r) => {
+          if (await remove(r)) setPlan(false);
+        }}
+        showToast={showToast}
+      />
     </FunCard>
   );
 }
 
 // ------------------------------------------------------------
-// Plan one
+// Plan one, or change one of yours
 // ------------------------------------------------------------
 
-function PlanSheet({ open, onClose, showToast }: { open: boolean; onClose: () => void; showToast: Toast }) {
+const LENGTHS = [20, 30, 45, 60, 90];
+
+function PlanSheet({
+  open,
+  onClose,
+  editing,
+  onDelete,
+  showToast,
+}: {
+  open: boolean;
+  onClose: () => void;
+  editing: ReadAlong | null;
+  onDelete: (r: ReadAlong) => void;
+  showToast: Toast;
+}) {
+  // Where the one being edited sits: which day from today, and the time of day
+  const startAt = editing ? new Date(editing.starts_at) : null;
+  const startDay = (() => {
+    if (!startAt) return 0;
+    const a = new Date();
+    a.setHours(0, 0, 0, 0);
+    const b = new Date(startAt);
+    b.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.round((b.getTime() - a.getTime()) / 86_400_000));
+  })();
   const days = useMemo(() => {
     const out: { label: string; date: Date }[] = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < Math.max(14, startDay + 1); i++) {
       const d = new Date();
       d.setHours(0, 0, 0, 0);
       d.setDate(d.getDate() + i);
@@ -162,12 +229,15 @@ function PlanSheet({ open, onClose, showToast }: { open: boolean; onClose: () =>
       });
     }
     return out;
-  }, []);
-  const [day, setDay] = useState(0);
-  const [minutesOfDay, setMinutesOfDay] = useState(20 * 60); // 8pm
-  const [length, setLength] = useState(30);
-  const [title, setTitle] = useState("");
-  const [note, setNote] = useState("");
+  }, [startDay]);
+  const [day, setDay] = useState(startDay);
+  const [minutesOfDay, setMinutesOfDay] = useState(
+    startAt ? startAt.getHours() * 60 + startAt.getMinutes() : 20 * 60, // 8pm
+  );
+  const [length, setLength] = useState(editing?.minutes ?? 30);
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [note, setNote] = useState(editing?.note ?? "");
+  const lengths = LENGTHS.includes(length) ? LENGTHS : [...LENGTHS, length].sort((a, b) => a - b);
   const [saving, setSaving] = useState(false);
 
   const start = new Date(days[day].date);
@@ -178,13 +248,20 @@ function PlanSheet({ open, onClose, showToast }: { open: boolean; onClose: () =>
   async function save() {
     setSaving(true);
     try {
-      await createReadAlong({
+      const r = {
         title: title.trim() || `${days[day].label === "Tonight" ? "Tonight's" : `${days[day].label}'s`} read-along`,
         startsAt: start,
         minutes: length,
         note,
-      });
-      showToast("success", "Read-along planned! Everyone gets a reminder.");
+      };
+      if (editing) {
+        await updateReadAlong(editing.id, r);
+        const moved = start.getTime() !== new Date(editing.starts_at).getTime() || length !== editing.minutes;
+        showToast("success", moved ? "Read-along updated. Everyone going has been told." : "Read-along updated.");
+      } else {
+        await createReadAlong(r);
+        showToast("success", "Read-along planned! Everyone gets a reminder.");
+      }
       setTitle("");
       setNote("");
       onClose();
@@ -196,10 +273,22 @@ function PlanSheet({ open, onClose, showToast }: { open: boolean; onClose: () =>
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Plan a read-along" subtitle="Everyone reads their own book at the same time.">
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={editing ? "Edit read-along" : "Plan a read-along"}
+      subtitle={
+        editing ? "Change the day, time or details. Anyone going gets told if it moves." : "Everyone reads their own book at the same time."
+      }
+    >
       <ScrollView keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>Day</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+          contentOffset={{ x: Math.max(0, startDay - 1) * 96, y: 0 }}
+        >
           {days.map((d, i) => (
             <Chip key={d.label} label={d.label} active={day === i} onPress={() => setDay(i)} />
           ))}
@@ -217,14 +306,27 @@ function PlanSheet({ open, onClose, showToast }: { open: boolean; onClose: () =>
         {inPast && <Text style={styles.warn}>That time has passed. Pick a later time or another day.</Text>}
         <Text style={styles.label}>How long</Text>
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {[20, 30, 45, 60, 90].map((m) => (
+          {lengths.map((m) => (
             <Chip key={m} label={`${m} min`} active={length === m} onPress={() => setLength(m)} />
           ))}
         </View>
         <Text style={styles.label}>Name and note (optional)</Text>
         <TextInput value={title} onChangeText={setTitle} placeholder="Sunday night reads" placeholderTextColor={tc(colors.slate400)} maxLength={80} style={styles.input} />
         <TextInput value={note} onChangeText={setNote} placeholder="Bring tea and blankets" placeholderTextColor={tc(colors.slate400)} maxLength={280} style={[styles.input, { marginTop: 8 }]} />
-        <FunButton label="Plan it" kind="navy" onPress={save} busy={saving} disabled={inPast} style={{ marginTop: 16 }} />
+        <FunButton
+          label={editing ? "Save changes" : "Plan it"}
+          kind="navy"
+          onPress={save}
+          busy={saving}
+          disabled={inPast}
+          style={{ marginTop: 16 }}
+        />
+        {!!editing && (
+          <Pressable onPress={() => onDelete(editing)} hitSlop={8} style={styles.sheetDelete} accessibilityRole="button">
+            <FamIcon name="trash" size={15} color="#b0563f" strokeWidth={1.8} />
+            <Text style={styles.sheetDeleteText}>Cancel this read-along</Text>
+          </Pressable>
+        )}
       </ScrollView>
     </Sheet>
   );
@@ -240,7 +342,15 @@ const styles = themedStyles(() => ({
   goingRow: { flexDirection: "row", alignItems: "center", marginTop: 10 },
   goingText: { marginLeft: 8, fontSize: 12.5, color: "rgba(253,250,243,0.75)" },
   together: { marginTop: 8, fontFamily: fonts.serif, fontSize: 17, color: colors.goldLight },
-  cancel: { fontSize: 12.5, fontWeight: "600", color: "rgba(253,250,243,0.55)" },
+  sheetDelete: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 14,
+    minHeight: 40,
+  },
+  sheetDeleteText: { fontSize: 13.5, fontWeight: "600", color: "#b0563f" },
   label: {
     marginTop: 12,
     marginBottom: 6,

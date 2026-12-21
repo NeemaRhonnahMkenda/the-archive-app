@@ -247,11 +247,74 @@ export function MiniCover({ book, width = 44, radius = 5 }: { book: MiniBook; wi
   );
 }
 
+// ------------------------------------------------------------
+// Edit / delete row for plans you made (challenges, clubs, read-alongs)
+// ------------------------------------------------------------
+
+export type OwnerAction = { label: string; icon: FamIconName; onPress: () => void; danger?: boolean };
+
+export function OwnerActions({
+  actions,
+  light,
+  center,
+}: {
+  actions: OwnerAction[];
+  light?: boolean;
+  center?: boolean;
+}) {
+  return (
+    <View style={[styles.ownerRow, center && { justifyContent: "center" }]}>
+      {actions.map((a) => {
+        const color = a.danger
+          ? light
+            ? "#f0a99b"
+            : "#b0563f"
+          : light
+            ? "rgba(253,250,243,0.8)"
+            : colors.slate600;
+        return (
+          <Pressable
+            key={a.label}
+            onPress={a.onPress}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.ownerBtn,
+              light && styles.ownerBtnLight,
+              pressed && { opacity: 0.6 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={a.label}
+          >
+            <FamIcon name={a.icon} size={14} color={color} strokeWidth={1.8} />
+            <Text style={[styles.ownerText, { color: tc(color) }]} maxFontSizeMultiplier={1.2}>
+              {a.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Empty({ text }: { text: string }) {
   return <Text style={styles.empty}>{text}</Text>;
 }
 
 const styles = themedStyles(() => ({
+  ownerRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  ownerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    minHeight: 32,
+    paddingHorizontal: 11,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(15,23,42,0.1)",
+    backgroundColor: "rgba(255,255,255,0.6)",
+  },
+  ownerBtnLight: { borderColor: "rgba(253,250,243,0.2)", backgroundColor: "rgba(255,255,255,0.06)" },
+  ownerText: { fontSize: 12.5, fontWeight: "600" },
   card: {
     marginTop: 16,
     padding: 16,

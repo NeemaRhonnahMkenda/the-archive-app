@@ -1,6 +1,7 @@
 // src/components/family/fun/ChallengeCard.tsx
 // Family reading challenges ("200 books in 2027", "50 hours this month"):
 // a ring split into everyone's share, plus a sheet to set one up.
+// Whoever set a challenge up can edit it (name, what counts, target, dates) or delete it.
 
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -15,11 +16,12 @@ import {
   challengeTotal,
   createChallenge,
   deleteChallenge,
+  updateChallenge,
   type Challenge,
   type Overview,
 } from "@/lib/familyFun";
 import { FamIcon } from "./icons";
-import { CardHead, Chip, FunButton, FunCard } from "./ui";
+import { CardHead, Chip, FunButton, FunCard, OwnerActions } from "./ui";
 
 const UNIT: Record<Challenge["kind"], [string, string]> = {
   books: ["book", "books"],
@@ -84,22 +86,35 @@ export default function ChallengeCard({
   metaFor: (id: string) => MemberMeta;
   showToast: (type: "success" | "error", message: string) => void;
 }) {
+  // The sheet is for a new challenge (null editing) or for changing one of yours
   const [sheet, setSheet] = useState(false);
+  const [editing, setEditing] = useState<Challenge | null>(null);
+  const [sheetKey, setSheetKey] = useState(0);
+  const openSheet = (c: Challenge | null) => {
+    setEditing(c);
+    setSheetKey((k) => k + 1); // fresh form every time it opens
+    setSheet(true);
+  };
   const active = ov.challenges.filter((c) => c.ends_on >= ov.today);
   const recent = ov.challenges.filter((c) => c.ends_on < ov.today);
 
   async function remove(c: Challenge) {
     const ok = await confirmDialog({
-      title: "Remove this challenge?",
-      message: `"${c.title}" will be gone for everyone.`,
-      confirmText: "Remove",
+      title: "Delete this challenge?",
+      message: `"${c.title}" will be gone for everyone in the family. This can't be undone.`,
+      confirmText: "Delete",
+      cancelText: "Keep it",
       tone: "danger",
+      icon: "delete",
     });
-    if (!ok) return;
+    if (!ok) return false;
     try {
       await deleteChallenge(c.id);
+      showToast("success", "Challenge deleted.");
+      return true;
     } catch (e) {
       showToast("error", (e as Error).message);
+      return false;
     }
   }
 
@@ -109,14 +124,14 @@ export default function ChallengeCard({
         icon="target"
         title="Family challenge"
         sub="One goal, everyone chipping in"
-        right={<FunButton label="+ New" kind="outline" small onPress={() => setSheet(true)} />}
+        right={<FunButton label="+ New" kind="outline" small onPress={() => openSheet(null)} />}
       />
       {active.length === 0 && recent.length === 0 ? (
         <View style={{ marginTop: 12, gap: 10 }}>
           <Text style={styles.empty}>
             Set a goal together, like 200 books next year or 50 hours this month. Everyone&apos;s reading counts towards it.
           </Text>
-          <FunButton label="Set a family challenge" onPress={() => setSheet(true)} />
+          <FunButton label="Set a family challenge" onPress={() => openSheet(null)} />
         </View>
       ) : (
         [...active, ...recent].map((c) => {
@@ -149,25 +164,42 @@ export default function ChallengeCard({
                     ))}
                 </View>
                 {c.created_by === userId && (
-                  <Pressable onPress={() => remove(c)} hitSlop={8} style={{ marginTop: 6 }}>
-                    <Text style={styles.remove}>Remove</Text>
-                  </Pressable>
+                  <OwnerActions
+                    actions={[
+                      ...(daysLeft >= 0 ? [{ label: "Edit", icon: "pencil" as const, onPress: () => openSheet(c) }] : []),
+                      { label: "Delete", icon: "trash", danger: true, onPress: () => remove(c) },
+                    ]}
+                  />
                 )}
               </View>
             </View>
           );
         })
       )}
-      <NewChallengeSheet open={sheet} onClose={() => setSheet(false)} today={ov.today} showToast={showToast} />
+      <ChallengeSheet
+        key={sheetKey}
+        open={sheet}
+        onClose={() => setSheet(false)}
+        today={ov.today}
+        editing={editing}
+        onDelete={async (c) => {
+          if (await remove(c)) setSheet(false);
+        }}
+        showToast={showToast}
+      />
     </FunCard>
   );
 }
 
 // ------------------------------------------------------------
-// New challenge
+// New challenge, or change one of yours
 // ------------------------------------------------------------
 
-type Period = "week" | "month" | "year" | "next_year";
+// "keep" = the dates the challenge already has (only when editing)
+type Period = "keep" | "week" | "month" | "year" | "next_year";
+
+const shortDate = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 function periodDates(p: Period, today: string): [string, string, string] {
   const d = new Date(`${today}T00:00:00`);
@@ -186,33 +218,49 @@ function periodDates(p: Period, today: string): [string, string, string] {
   return [`${y + 1}-01-01`, `${y + 1}-12-31`, String(y + 1)];
 }
 
-function NewChallengeSheet({
+function ChallengeSheet({
   open,
   onClose,
   today,
+  editing,
+  onDelete,
   showToast,
 }: {
   open: boolean;
   onClose: () => void;
   today: string;
+  editing: Challenge | null;
+  onDelete: (c: Challenge) => void;
   showToast: (type: "success" | "error", message: string) => void;
 }) {
   const december = today.slice(5, 7) === "12";
-  const [kind, setKind] = useState<Challenge["kind"]>("books");
-  const [period, setPeriod] = useState<Period>(december ? "next_year" : "year");
-  const [target, setTarget] = useState(december ? 200 : 100);
-  const [title, setTitle] = useState("");
+  const [kind, setKind] = useState<Challenge["kind"]>(editing?.kind ?? "books");
+  const [period, setPeriod] = useState<Period>(editing ? "keep" : december ? "next_year" : "year");
+  const [target, setTarget] = useState(editing?.target ?? (december ? 200 : 100));
+  const [title, setTitle] = useState(editing?.title ?? "");
   const [saving, setSaving] = useState(false);
 
-  const [starts, ends, when] = periodDates(period, today);
-  const suggested = `${target.toLocaleString()} ${unit(kind, target)} ${period === "year" || period === "next_year" ? "in " : ""}${when}`;
+  const [starts, ends, when] =
+    period === "keep" && editing
+      ? [editing.starts_on, editing.ends_on, `${shortDate(editing.starts_on)} to ${shortDate(editing.ends_on)}`]
+      : periodDates(period === "keep" ? "year" : period, today);
+  const suggested =
+    period === "keep"
+      ? `${target.toLocaleString()} ${unit(kind, target)}`
+      : `${target.toLocaleString()} ${unit(kind, target)} ${period === "year" || period === "next_year" ? "in " : ""}${when}`;
   const steps = useMemo(() => (kind === "pages" ? 100 : kind === "hours" ? 5 : 5), [kind]);
 
   async function save() {
     setSaving(true);
     try {
-      await createChallenge({ title: title.trim() || suggested, kind, target, starts, ends });
-      showToast("success", "Challenge set! Everyone's reading counts.");
+      const c = { title: title.trim() || suggested, kind, target, starts, ends };
+      if (editing) {
+        await updateChallenge(editing.id, c);
+        showToast("success", "Challenge updated.");
+      } else {
+        await createChallenge(c);
+        showToast("success", "Challenge set! Everyone's reading counts.");
+      }
       setTitle("");
       onClose();
     } catch (e) {
@@ -223,7 +271,12 @@ function NewChallengeSheet({
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="New family challenge" subtitle="Pick what to count and for how long.">
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={editing ? "Edit challenge" : "New family challenge"}
+      subtitle={editing ? "Change the goal, what counts or the dates." : "Pick what to count and for how long."}
+    >
       <ScrollView keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>Count</Text>
         <View style={styles.chips}>
@@ -234,6 +287,7 @@ function NewChallengeSheet({
               active={kind === k}
               onPress={() => {
                 setKind(k);
+                if (k === kind) return;
                 setTarget(k === "books" ? (period.includes("year") ? 100 : 10) : k === "hours" ? 50 : 2000);
               }}
             />
@@ -243,6 +297,7 @@ function NewChallengeSheet({
         <View style={styles.chips}>
           {(
             [
+              ...(editing ? ([["keep", "Keep dates"]] as const) : []),
               ["week", "This week"],
               ["month", "This month"],
               ["year", "This year"],
@@ -252,6 +307,11 @@ function NewChallengeSheet({
             <Chip key={p} label={l} active={period === p} onPress={() => setPeriod(p)} />
           ))}
         </View>
+        {!!editing && (
+          <Text style={styles.dates}>
+            {shortDate(starts)} to {shortDate(ends)}
+          </Text>
+        )}
         <Text style={styles.label}>Target</Text>
         <View style={styles.stepper}>
           <Pressable onPress={() => setTarget((t) => Math.max(1, t - steps))} style={styles.stepBtn} accessibilityLabel="Less">
@@ -274,7 +334,18 @@ function NewChallengeSheet({
           maxLength={80}
           style={styles.input}
         />
-        <FunButton label="Start the challenge" onPress={save} busy={saving} style={{ marginTop: 16 }} />
+        <FunButton
+          label={editing ? "Save changes" : "Start the challenge"}
+          onPress={save}
+          busy={saving}
+          style={{ marginTop: 16 }}
+        />
+        {!!editing && (
+          <Pressable onPress={() => onDelete(editing)} hitSlop={8} style={styles.sheetDelete} accessibilityRole="button">
+            <FamIcon name="trash" size={15} color="#b0563f" strokeWidth={1.8} />
+            <Text style={styles.sheetDeleteText}>Delete this challenge</Text>
+          </Pressable>
+        )}
       </ScrollView>
     </Sheet>
   );
@@ -299,7 +370,16 @@ const styles = themedStyles(() => ({
   dot: { width: 9, height: 9, borderRadius: 5 },
   legendName: { flex: 1, fontSize: 12.5, color: colors.slate600 },
   legendValue: { fontSize: 12.5, fontWeight: "700", color: colors.navy },
-  remove: { fontSize: 12.5, fontWeight: "600", color: colors.slate400 },
+  dates: { marginTop: 8, fontSize: 12.5, color: colors.slate500 },
+  sheetDelete: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 14,
+    minHeight: 40,
+  },
+  sheetDeleteText: { fontSize: 13.5, fontWeight: "600", color: "#b0563f" },
   label: {
     marginTop: 12,
     marginBottom: 6,

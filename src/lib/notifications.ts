@@ -89,6 +89,58 @@ const ALLOWED = new Set([
 export const safeUrl = (url: string | null) =>
   url && ALLOWED.has(url) ? url : null;
 
+// ============================================================
+// Where on the Family page a notification is about
+// ============================================================
+
+/** Sections of the Family page a notification can jump to */
+export type FamilyFocus =
+  | "recs"
+  | "lending"
+  | "cheers"
+  | "club"
+  | "readalong"
+  | "badges";
+
+/** Which tab each section is on */
+export const FOCUS_TAB: Record<FamilyFocus, "share" | "together"> = {
+  recs: "share",
+  lending: "share",
+  cheers: "together",
+  club: "together",
+  readalong: "together",
+  badges: "together",
+};
+
+const KIND_FOCUS: Partial<Record<string, FamilyFocus>> = {
+  recommendation: "recs",
+  loan_request: "lending",
+  loan_update: "lending",
+  lent: "lending",
+  cheer: "cheers",
+  club: "club",
+  readalong: "readalong",
+  badge: "badges",
+};
+
+export const isFamilyFocus = (v: unknown): v is FamilyFocus =>
+  typeof v === "string" && v in FOCUS_TAB;
+
+/**
+ * Where tapping a notification goes: the page, plus (for Family) which section to scroll to.
+ * Works from the notification's kind, so older notifications that only say "/family" go to the
+ * right place too. `n` makes tapping the same one twice jump again.
+ */
+export function notificationTarget(
+  kind: string | null | undefined,
+  url: string | null | undefined,
+): { path: string; params?: { focus: FamilyFocus; n: string } } | null {
+  const path = safeUrl(url ?? null);
+  if (!path) return null;
+  const focus = path === "/family" && kind ? KIND_FOCUS[kind] : undefined;
+  return focus ? { path, params: { focus, n: String(Date.now()) } } : { path };
+}
+
 const isMissing = (message?: string) =>
   !!message &&
   /notifications/.test(message) &&

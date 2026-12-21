@@ -384,11 +384,33 @@ export const createChallenge = (c: {
     },
     "The challenge couldn't be created.",
   );
+export const updateChallenge = (
+  id: string,
+  c: {
+    title: string;
+    kind: Challenge["kind"];
+    target: number;
+    starts: string;
+    ends: string;
+  },
+) =>
+  act<void>(
+    "ff_update_challenge",
+    {
+      p_id: id,
+      p_title: c.title,
+      p_kind: c.kind,
+      p_target: c.target,
+      p_starts: c.starts,
+      p_ends: c.ends,
+    },
+    "The challenge couldn't be saved.",
+  );
 export const deleteChallenge = (id: string) =>
   act<void>(
     "ff_delete_challenge",
     { p_id: id },
-    "The challenge couldn't be removed.",
+    "The challenge couldn't be deleted.",
   );
 
 export const startClub = (bookId: string) =>
@@ -413,6 +435,18 @@ export const finishClub = (clubId: string) =>
     "ff_finish_club",
     { p_club: clubId },
     "The book club couldn't be finished.",
+  );
+export const changeClubBook = (clubId: string, bookId: string) =>
+  act<void>(
+    "ff_change_club_book",
+    { p_club: clubId, p_book_id: bookId },
+    "The club book couldn't be changed.",
+  );
+export const deleteClub = (clubId: string) =>
+  act<void>(
+    "ff_delete_club",
+    { p_club: clubId },
+    "The book club couldn't be deleted.",
   );
 export const addClubNote = (clubId: string, page: number, body: string) =>
   act<void>(
@@ -444,11 +478,27 @@ export const rsvp = (id: string, going: boolean) =>
     { p_id: id, p_going: going },
     "Your answer couldn't be saved.",
   );
+export const updateReadAlong = (
+  id: string,
+  r: { title: string; startsAt: Date; minutes: number; note: string },
+) =>
+  act<void>(
+    "ff_update_readalong",
+    {
+      p_id: id,
+      p_title: r.title,
+      p_starts: r.startsAt.toISOString(),
+      p_local_date: localDateString(r.startsAt),
+      p_minutes: r.minutes,
+      p_note: r.note,
+    },
+    "The read-along couldn't be saved.",
+  );
 export const deleteReadAlong = (id: string) =>
   act<void>(
     "ff_delete_readalong",
     { p_id: id },
-    "The read-along couldn't be removed.",
+    "The read-along couldn't be deleted.",
   );
 
 export const recommend = (to: string, bookId: string, note: string) =>

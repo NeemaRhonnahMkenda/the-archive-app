@@ -28,11 +28,22 @@ export const isMainPage = (pathname: string) =>
 /**
  * Go to a menu page as the new starting point: anything stacked on top
  * (a book you had open) is closed, then the menu page takes the current one's place.
+ * params are passed along, e.g. { focus: "recs" } to open the Family page at the recommendations.
  */
-export function goToMainPage(href: MainPage, from?: string) {
-  if (from === href) return;
+export function goToMainPage(
+  href: MainPage,
+  from?: string,
+  params?: Record<string, string>,
+) {
+  if (from === href) {
+    // Already there: just pass the new details (e.g. which section to show)
+    if (params) router.setParams(params);
+    return;
+  }
   if (router.canDismiss()) router.dismissAll();
-  router.replace(href as Href);
+  router.replace(
+    params ? ({ pathname: href, params } as Href) : (href as Href),
+  );
 }
 
 let asking = false;

@@ -8,6 +8,8 @@
 
 import { onGoalChange } from "@/lib/goals";
 import { onLibraryChange } from "@/lib/library";
+import { goToMainPage, isMainPage, type MainPage } from "@/lib/nav";
+import { notificationTarget } from "@/lib/notifications";
 import { requestReminderRefresh, rescheduleReminders, setUpChannel, supported } from "@/lib/reminders";
 import * as Notifications from "expo-notifications";
 import { router, type Href } from "expo-router";
@@ -28,11 +30,16 @@ if (supported) {
 const ALLOWED = new Set(["/diary", "/goals", "/reading", "/library", "/profile", "/family"]);
 
 function openFrom(response: Notifications.NotificationResponse | null) {
-  const url = response?.notification.request.content.data?.url;
-  if (typeof url === "string" && ALLOWED.has(url)) {
-    // Let the app finish starting before moving
-    setTimeout(() => router.push(url as Href), 300);
-  }
+  const data = response?.notification.request.content.data;
+  const url = data?.url;
+  if (typeof url !== "string" || !ALLOWED.has(url)) return;
+  // Family notifications also say what they're about, so they open at the right section
+  const target = notificationTarget(typeof data?.kind === "string" ? data.kind : null, url);
+  // Let the app finish starting before moving
+  setTimeout(() => {
+    if (target?.params && isMainPage(target.path)) goToMainPage(target.path as MainPage, undefined, target.params);
+    else router.push(url as Href);
+  }, 300);
 }
 
 export default function ReminderHost({ userId }: { userId: string | null }) {

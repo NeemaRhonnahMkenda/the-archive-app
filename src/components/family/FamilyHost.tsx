@@ -87,7 +87,8 @@ async function reschedule(ov: Overview, userId: string, names: Map<string, strin
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
   const now = Date.now();
-  const plan: { id: string; when: Date; title: string; body: string }[] = [];
+  // kind says where tapping it goes on the Family page (read-along section, lending section)
+  const plan: { id: string; when: Date; title: string; body: string; kind: string }[] = [];
 
   // Read-along nights you haven't said no to
   for (const r of ov.readalongs) {
@@ -96,6 +97,7 @@ async function reschedule(ov: Overview, userId: string, names: Map<string, strin
     plan.push({
       id: `${PREFIX}ra-${r.id}`,
       when: new Date(start.getTime() - 15 * 60_000),
+      kind: "readalong",
       title: "Read-along in 15 minutes",
       body: `"${r.title}" starts soon. Grab your book!`,
     });
@@ -109,12 +111,14 @@ async function reschedule(ov: Overview, userId: string, names: Map<string, strin
       plan.push({
         id: `${PREFIX}due2-${l.id}`,
         when: at(l.due_on, 9, -2),
+        kind: "loan_update",
         title: "Book due back soon",
         body: `"${l.book.title}" is due back to ${owner} in 2 days.`,
       });
       plan.push({
         id: `${PREFIX}due-${l.id}`,
         when: at(l.due_on, 9),
+        kind: "loan_update",
         title: "Book due back today",
         body: `Time to return "${l.book.title}" to ${owner}, or ask for more time.`,
       });
@@ -122,6 +126,7 @@ async function reschedule(ov: Overview, userId: string, names: Map<string, strin
       plan.push({
         id: `${PREFIX}back-${l.id}`,
         when: at(l.due_on, 9, 1),
+        kind: "loan_update",
         title: "Is your book back?",
         body: `"${l.book.title}" was due back yesterday. Mark it returned on the Family page.`,
       });
@@ -132,7 +137,7 @@ async function reschedule(ov: Overview, userId: string, names: Map<string, strin
     if (p.when.getTime() <= now) continue;
     await Notifications.scheduleNotificationAsync({
       identifier: p.id,
-      content: { title: p.title, body: p.body, data: { url: "/family" }, sound: true },
+      content: { title: p.title, body: p.body, data: { url: "/family", kind: p.kind }, sound: true },
       trigger: await trigger(p.when),
     });
   }
@@ -152,7 +157,7 @@ async function reschedule(ov: Overview, userId: string, names: Map<string, strin
       content: {
         title: c.kind === "clap" ? `${who} cheered you on` : `${who} says keep going!`,
         body: "Open the Family page to cheer them back.",
-        data: { url: "/family" },
+        data: { url: "/family", kind: "cheer" },
       },
       trigger: null,
     });

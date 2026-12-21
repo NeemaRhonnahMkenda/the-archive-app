@@ -1,6 +1,7 @@
 // src/app/notifications.tsx
 // Your notifications: cheers, recommendations, borrow requests, book clubs, read-alongs and badges.
-// Unread ones are highlighted with a dot. Tap one to open where it's about (and mark it read),
+// Unread ones are highlighted with a dot. Tap one to open where it's about (and mark it read):
+// family ones open the right tab and scroll to the section (a recommendation → Share → "You should read this").
 // tap the bin to remove it, or mark everything read at once. Opened from the bell in the top bar.
 
 import { router, usePathname } from "expo-router";
@@ -18,17 +19,18 @@ import { bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import { confirmDialog } from "@/lib/dialog";
 import { goToMainPage, type MainPage } from "@/lib/nav";
 import {
-    clearRead,
-    dayGroup,
-    deleteNotification,
-    KIND_STYLE,
-    markAllRead,
-    markRead,
-    onNotifications,
-    refreshNotifications,
-    safeUrl,
-    timeAgo,
-    type AppNotification,
+  clearRead,
+  dayGroup,
+  deleteNotification,
+  KIND_STYLE,
+  markAllRead,
+  markRead,
+  notificationTarget,
+  onNotifications,
+  refreshNotifications,
+  safeUrl,
+  timeAgo,
+  type AppNotification,
 } from "@/lib/notifications";
 
 const MAX_WIDTH = 720;
@@ -72,8 +74,8 @@ export default function NotificationsScreen() {
 
   function open(n: AppNotification) {
     if (!n.read_at) markRead([n.id]);
-    const url = safeUrl(n.url);
-    if (url) goToMainPage(url as MainPage, pathname);
+    const target = notificationTarget(n.kind, n.url);
+    if (target) goToMainPage(target.path as MainPage, pathname, target.params);
   }
 
   async function remove(n: AppNotification) {

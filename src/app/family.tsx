@@ -6,9 +6,11 @@
 //             book club, read-along nights, this week's titles, badges and the monthly wrap
 //   Share:    recommendations, lending, gift ideas from wishlists, taste match
 // Phones: one column. Tablets: shelves with a sidebar.
+// Opened from a notification (/family?focus=recs etc.), it switches to the right tab and
+// scrolls to that section: recommendations, lending, cheers, book club, read-alongs or badges.
 
 import { goToMainPage } from "@/lib/nav";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -37,6 +39,7 @@ import MembersCard from "@/components/family/MembersCard";
 import ShareTab from "@/components/family/fun/ShareTab";
 import ShelvesExtras from "@/components/family/fun/ShelvesExtras";
 import TogetherTab from "@/components/family/fun/TogetherTab";
+import { FamilyFocusContext, type FocusTarget } from "@/components/family/fun/focus";
 import { FamIcon, type FamIconName } from "@/components/family/fun/icons";
 import ProfileMenu from "@/components/nav/ProfileMenu";
 import { bd, bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
@@ -56,6 +59,7 @@ import {
 } from "@/lib/family";
 import { requestLoan } from "@/lib/familyFun";
 import { onBookChange, onLibraryChange } from "@/lib/library";
+import { FOCUS_TAB, isFamilyFocus } from "@/lib/notifications";
 import { supabase } from "@/lib/supabase";
 import {
   addToWishlist,
@@ -121,6 +125,34 @@ export default function FamilyPage() {
   // Tabs; refreshKey tells the Together and Share tabs to reload on pull-to-refresh
   const [tab, setTab] = useState<Tab>("shelves");
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // Opened from a notification: which section to scroll to once it has loaded
+  const params = useLocalSearchParams<{ focus?: string; n?: string }>();
+  const [focus, setFocus] = useState<FocusTarget>(null);
+  const contentRef = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    const f = params.focus;
+    if (!isFamilyFocus(f)) return;
+    setTab(FOCUS_TAB[f]);
+    setFocus({ id: f, nonce: Number(params.n) || Date.now() });
+    // Clear it from the address, so coming back later doesn't jump again
+    router.setParams({ focus: undefined, n: undefined });
+  }, [params.focus, params.n]);
+  // If the section isn't there (e.g. no cheers today), stop waiting for it
+  useEffect(() => {
+    if (!focus) return;
+    const t = setTimeout(() => setFocus((f) => (f?.nonce === focus.nonce ? null : f)), 8000);
+    return () => clearTimeout(t);
+  }, [focus]);
+  const focusContext = useMemo(
+    () => ({
+      target: focus,
+      anchor: contentRef,
+      scrollTo: (y: number) => scrollRef.current?.scrollTo({ y, animated: true }),
+      done: (nonce: number) => setFocus((f) => (f?.nonce === nonce ? null : f)),
+    }),
+    [focus],
+  );
 
   const [toast, setToast] = useState<ToastState>(null);
   const showToast = useCallback(
@@ -916,7 +948,8 @@ export default function FamilyPage() {
             keyboardDismissMode="on-drag"
             refreshControl={refreshControl}
           >
-            <View style={styles.inner}>
+            <View ref={contentRef} collapsable={false} style={styles.inner}>
+              <FamilyFocusContext.Provider value={focusContext}>
               {header}
               {nudge}
               {warning}
@@ -997,6 +1030,7 @@ export default function FamilyPage() {
                   </View>
                 </View>
               )}
+              </FamilyFocusContext.Provider>
             </View>
           </KeyboardAwareScrollView>
         </View>
