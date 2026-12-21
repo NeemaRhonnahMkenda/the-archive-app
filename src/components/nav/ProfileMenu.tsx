@@ -1,17 +1,21 @@
 // src/components/nav/ProfileMenu.tsx
-// The round profile button in the top bar. Tapping it opens a menu that slides in from the right:
-// who you're signed in as, every page in The Archive, and Sign out pinned to the bottom.
+// The right side of the top bar: a bell (with your unread count) that opens Notifications,
+// and your round profile button. The profile button opens a menu that slides in from the right:
+// who you're signed in as, a Settings gear, quick links to Notifications and Settings,
+// every page in The Archive, and Sign out pinned to the bottom.
 //
 // Pages match the website's navbar. Set `ready: true` on a page once its screen exists in src/app.
 
 import { BarcodeGlyph, useAddBook } from "@/components/add/AddBookSheet";
+import { FamIcon } from "@/components/family/fun/icons";
 import UserAvatar from "@/components/profile/UserAvatar";
 import { bg, colors, fonts, tc, themedStyles } from "@/constants/archive";
 import { showAlert } from "@/lib/dialog";
 import { goToMainPage, type MainPage } from "@/lib/nav";
+import { onNotifications, resetNotifications } from "@/lib/notifications";
 import { onProfileChange } from "@/lib/profile";
 import { supabase } from "@/lib/supabase";
-import { usePathname } from "expo-router";
+import { router, usePathname, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -115,6 +119,7 @@ export default function ProfileMenu() {
   const [username, setUsername] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [unread, setUnread] = useState(0);
   const pathname = usePathname();
   const addBook = useAddBook();
   const insets = useSafeAreaInsets();
@@ -142,11 +147,17 @@ export default function ProfileMenu() {
       if ("username" in p) setUsername(p.username ?? null);
       if ("avatar_url" in p) setAvatarUrl(p.avatar_url ?? null);
     });
+    // Unread notifications for the bell (shared with the Notifications page)
+    const offNotes = onNotifications((n) => setUnread(n.unread));
     return () => {
       active = false;
       off();
+      offNotes();
     };
   }, []);
+
+  const badge = unread > 9 ? "9+" : String(unread);
+  const onNotificationsPage = pathname === "/notifications";
 
   const display = username
     ? `@${username}`
@@ -164,6 +175,17 @@ export default function ProfileMenu() {
     if (pathname === page.href) return;
     // Menu pages replace each other instead of stacking up, so Back doesn't walk through them all
     setTimeout(() => goToMainPage(page.href as MainPage, pathname), 180);
+  }
+
+  function openNotifications(fromMenu = false) {
+    if (fromMenu) setOpen(false);
+    if (onNotificationsPage) return;
+    setTimeout(() => router.push("/notifications" as Href), fromMenu ? 180 : 0);
+  }
+
+  // Settings live on the Profile page (appearance, reminders, widgets, account)
+  function openSettings() {
+    go(PAGES[PAGES.length - 1]);
   }
 
   // Close the menu first: phones can't slide one sheet up while another is sliding away
@@ -190,7 +212,10 @@ export default function ProfileMenu() {
                 "Sign out failed",
                 "Check your connection and try again.",
               );
-            else setOpen(false); // the app takes you to the landing page
+            else {
+              resetNotifications();
+              setOpen(false); // the app takes you to the landing page
+            }
           },
         },
       ],
@@ -199,21 +224,56 @@ export default function ProfileMenu() {
 
   return (
     <>
-      <Pressable
-        onPress={() => setOpen(true)}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={`Open menu, signed in as ${display}`}
-        accessibilityHint="Move between pages or sign out"
-        style={({ pressed }) => [styles.avatarBtn, pressed && { opacity: 0.7 }]}
-      >
-        <UserAvatar
-          url={avatarUrl}
-          label={avatarLabel}
-          size={38}
-          background={colors.sage}
-        />
-      </Pressable>
+      <View style={styles.cluster}>
+        {/* Notifications */}
+        <Pressable
+          onPress={() => openNotifications()}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={
+            unread ? `Notifications, ${unread} unread` : "Notifications"
+          }
+          accessibilityState={{ selected: onNotificationsPage }}
+          style={({ pressed }) => [
+            styles.bellBtn,
+            onNotificationsPage && styles.bellBtnHere,
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <FamIcon
+            name="bell"
+            size={21}
+            color={onNotificationsPage ? colors.sageDark : colors.navy}
+            strokeWidth={1.7}
+          />
+          {unread > 0 && (
+            <View style={styles.badge} accessibilityElementsHidden>
+              <Text style={styles.badgeText} maxFontSizeMultiplier={1}>
+                {badge}
+              </Text>
+            </View>
+          )}
+        </Pressable>
+
+        <Pressable
+          onPress={() => setOpen(true)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Open menu, signed in as ${display}`}
+          accessibilityHint="Move between pages or sign out"
+          style={({ pressed }) => [
+            styles.avatarBtn,
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <UserAvatar
+            url={avatarUrl}
+            label={avatarLabel}
+            size={38}
+            background={colors.sage}
+          />
+        </Pressable>
+      </View>
 
       <Modal
         visible={open}
@@ -264,6 +324,18 @@ export default function ProfileMenu() {
                 )}
               </View>
               <Pressable
+                onPress={openSettings}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.close,
+                  pressed && { opacity: 0.6 },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+              >
+                <FamIcon name="gear" size={19} color={colors.navy} />
+              </Pressable>
+              <Pressable
                 onPress={() => setOpen(false)}
                 hitSlop={10}
                 style={styles.close}
@@ -294,6 +366,65 @@ export default function ProfileMenu() {
               </View>
               <Text style={[styles.chev, { color: tc(colors.cream) }]}>+</Text>
             </Pressable>
+
+            {/* Notifications and Settings, side by side */}
+            <View style={styles.tiles}>
+              <Pressable
+                onPress={() => openNotifications(true)}
+                style={({ pressed }) => [
+                  styles.tile,
+                  onNotificationsPage && styles.tileHere,
+                  pressed && { opacity: 0.75 },
+                ]}
+                accessibilityRole="link"
+                accessibilityLabel={
+                  unread ? `Notifications, ${unread} unread` : "Notifications"
+                }
+              >
+                <View style={styles.tileIcon}>
+                  <FamIcon
+                    name="bell"
+                    size={19}
+                    color={colors.sageDark}
+                    strokeWidth={1.7}
+                  />
+                  {unread > 0 && (
+                    <View
+                      style={[styles.badge, { top: -4, right: -6 }]}
+                      accessibilityElementsHidden
+                    >
+                      <Text style={styles.badgeText} maxFontSizeMultiplier={1}>
+                        {badge}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.tileLabel}>Notifications</Text>
+                <Text style={styles.tileHint}>
+                  {unread ? `${unread} new` : "All caught up"}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={openSettings}
+                style={({ pressed }) => [
+                  styles.tile,
+                  pressed && { opacity: 0.75 },
+                ]}
+                accessibilityRole="link"
+                accessibilityLabel="Settings"
+              >
+                <View style={styles.tileIcon}>
+                  <FamIcon
+                    name="gear"
+                    size={19}
+                    color={colors.sageDark}
+                    strokeWidth={1.7}
+                  />
+                </View>
+                <Text style={styles.tileLabel}>Settings</Text>
+                <Text style={styles.tileHint}>Theme, reminders, widgets</Text>
+              </Pressable>
+            </View>
 
             <Text style={styles.section}>Go to</Text>
 
@@ -399,6 +530,59 @@ export default function ProfileMenu() {
 }
 
 const styles = themedStyles(() => ({
+  cluster: { flexDirection: "row", alignItems: "center", gap: 10 },
+  bellBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(15,23,42,0.05)",
+  },
+  bellBtnHere: { backgroundColor: colors.sageSoft },
+  badge: {
+    position: "absolute",
+    top: 2,
+    right: 0,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: colors.gold,
+    borderWidth: 2,
+    borderColor: colors.cream,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { fontSize: 10, fontWeight: "800", color: "#fff" },
+  tiles: { flexDirection: "row", gap: 10, marginTop: 10 },
+  tile: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 18,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: "rgba(15,23,42,0.07)",
+  },
+  tileHere: {
+    backgroundColor: colors.sageSoft,
+    borderColor: "rgba(122,148,124,0.35)",
+  },
+  tileIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(122,148,124,0.14)",
+  },
+  tileLabel: {
+    marginTop: 8,
+    fontSize: 14.5,
+    fontWeight: "700",
+    color: colors.navy,
+  },
+  tileHint: { marginTop: 1, fontSize: 11.5, color: colors.slate400 },
   avatarBtn: {
     borderRadius: 21,
     padding: 2,
@@ -467,7 +651,7 @@ const styles = themedStyles(() => ({
   addTitle: { fontSize: 15.5, fontWeight: "700", color: "#fff" },
   addHint: { marginTop: 1, fontSize: 12, color: "rgba(255,255,255,0.8)" },
   section: {
-    marginTop: 18,
+    marginTop: 16,
     marginBottom: 8,
     paddingHorizontal: 8,
     fontSize: 11,
